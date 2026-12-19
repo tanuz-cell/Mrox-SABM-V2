@@ -1,11 +1,11 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3)
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - 修正版
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 1 : UI Setup (P1) - モバイル対応
+-- PART 1 : UI Setup (P1)
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 local Players=game:GetService("Players")
@@ -46,6 +46,7 @@ local DEFAULT_CONFIG={
 	bypassModeEnabled=false,autoStealAllEnabled=false,
 	noclipEnabled=false,infiniteJumpEnabled=false,
 	invisibleEnabled=false,autoGrabEnabled=false,optimizerEnabled=false,
+	optimizerLevel=0,
 	unwalkEnabled=false,antiRagdollEnabled=false,
 	autoInvisOnStealEnabled=false,
 	currentWalkSpeed=30,currentGrabRadius=20,
@@ -363,7 +364,6 @@ local LAG_STRENGTH_MAX=150000
 local TP_WALK_SPEED_MIN=10
 local TP_WALK_SPEED_MAX=200
 
--- Steal page
 local stealPage=tabPages["Steal"]
 local modeLabel=Instance.new("TextLabel")
 modeLabel.Size=UDim2.new(0,32,0,22)
@@ -396,7 +396,6 @@ autoInvisOnStealBtn.ZIndex=5
 local tweenSliderY=28+(BH+GAP)*3+8
 local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(SAVED_CONFIG.currentSpeed or 200),SAVED_CONFIG.currentSpeed or 200)
 
--- Toggles page (No Gravity 削除 → 5個)
 local togglePage=tabPages["Toggles"]
 local TOGGLE_TOP=2
 local TOGGLE_STEP=BH+GAP
@@ -415,7 +414,6 @@ local bottomButtonsY=grabRadiusSliderY+SLIDER_BLOCK_H+6
 local openGrabWindowBtn=makeButton(togglePage,"Open Grab Window",0,bottomButtonsY,BW,BH,BTN_OFF_COLOR)
 local resetConfigBtn=makeButton(togglePage,"Reset Config",0,bottomButtonsY+BH+GAP,BW,BH,BTN_OFF_COLOR)
 
--- Perf page (Auto Execute 削除)
 local perfPage=tabPages["Perf"]
 local PERF_TOP=2
 local PERF_STEP=BH+GAP
@@ -436,7 +434,6 @@ perfNote.Active=false
 perfNote.ZIndex=5
 perfNote.Parent=perfPage
 
--- Grab Window
 local grabWindow=Instance.new("Frame")
 grabWindow.Size=UDim2.new(0,230,0,320)
 grabWindow.Position=UDim2.new(0.5,-350,0.5,-160)
@@ -563,7 +560,6 @@ listPadding.Parent=targetListFrame
 
 targetListFrame.AutomaticCanvasSize=Enum.AutomaticSize.Y
 
--- Movement Panel
 local MOVEMENT_BTN_W=130
 local MOVEMENT_BTN_H=28
 local MOVEMENT_PAD=6
@@ -620,7 +616,6 @@ local autoStealAllBtn=makeButton(movementPanel,"Auto Steal All",MOVEMENT_PAD,mov
 autoStealAllBtn.ZIndex=52
 autoStealAllBtn.TextSize=FS_SMALL
 
--- Lagger Panel
 local LAGGER_SCALE = IS_MOBILE and 0.7 or 1.0
 local function ls(v) return math.max(1, math.floor(v * LAGGER_SCALE)) end
 
@@ -791,7 +786,7 @@ M.TP_WALK_SPEED_MAX=TP_WALK_SPEED_MAX
 end -- end PART 1
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 2 : Main Features (P2)
+-- PART 2 : Main Features (P2) - 修正版
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P2] start")
@@ -857,7 +852,7 @@ local S={
 	invisibleEnabled=SAVED.invisibleEnabled or false,
 	autoGrabEnabled=SAVED.autoGrabEnabled or false,
 	optimizerEnabled=SAVED.optimizerEnabled or false,
-	optimizerLevel=0,
+	optimizerLevel=SAVED.optimizerLevel or 0,
 	unwalkEnabled=SAVED.unwalkEnabled or false,
 	antiRagdollEnabled=SAVED.antiRagdollEnabled or false,
 	antiRagdollConn=nil,
@@ -1010,6 +1005,7 @@ function F.persistConfig()
 	SAVED.invisibleEnabled=S.invisibleEnabled
 	SAVED.autoGrabEnabled=S.autoGrabEnabled
 	SAVED.optimizerEnabled=S.optimizerEnabled
+	SAVED.optimizerLevel=S.optimizerLevel
 	SAVED.unwalkEnabled=S.unwalkEnabled
 	SAVED.antiRagdollEnabled=S.antiRagdollEnabled
 	SAVED.autoInvisOnStealEnabled=S.autoInvisOnStealEnabled
@@ -1260,7 +1256,7 @@ function F.setupDrag(frame,handle,getTargetFrame)
 	end)
 end
 
--- ===== Optimizer =====
+-- ===== Optimizer (Lv2 で動けなくなる問題を修正) =====
 local WHITE=Color3.new(1,1,1)
 function F.optSet(f,inst,prop,val)
 	pcall(function()
@@ -1324,12 +1320,12 @@ function F.optHandleMotion(i)
 	elseif i:IsA("Smoke") then F.optSet("motion",i,"RiseVelocity",0) end
 end
 function F.optHandleEverything(i)
+	if i:IsA("Terrain") then return end
 	if i:IsA("Sky") or i:IsA("Clothing") or i:IsA("ShirtGraphic") or i:IsA("CharacterMesh") then
 		F.optPark("everything",i)
-	elseif i:IsA("BasePart") and not i:IsA("Terrain") then
+	elseif i:IsA("BasePart") then
 		F.optSet("everything",i,"Color",WHITE)
 		F.optSet("everything",i,"Reflectance",0)
-		if i:IsA("PartOperation") then F.optSet("everything",i,"UsePartColor",true) end
 	end
 end
 function F.optActivateFeature(f)
@@ -1337,43 +1333,14 @@ function F.optActivateFeature(f)
 	S.optActive[f]=true
 	S.optGen[f]+=1
 	local g=S.optGen[f]
-	if f=="texture" then F.optSet("texture",workspace.Terrain,"Decoration",false)
-	elseif f=="animation" then
-		local acc=0
-		if S.optAnimConn then S.optAnimConn:Disconnect() end
-		S.optAnimConn=RunService.Heartbeat:Connect(function(dt)
-			acc+=dt
-			if acc<0.1 then return end
-			acc=0
-			for a in S.optAnimators do
-				if a.Parent then
-					for _,t in a:GetPlayingAnimationTracks() do pcall(function() t:Stop(0) end) end
-				else S.optAnimators[a]=nil end
-			end
-		end)
+	if f=="texture" then
+		F.optSet("texture",workspace.Terrain,"Decoration",false)
 	elseif f=="effects" then
 		F.optSet("effects",Lighting,"GlobalShadows",false)
 		F.optSet("effects",workspace.Terrain,"WaterReflectance",0)
-		pcall(function()
-			local r=settings().Rendering
-			S.optSavedQuality=r.QualityLevel
-			r.QualityLevel=Enum.QualityLevel.Level01
-		end)
 	elseif f=="motion" then
 		F.optSet("motion",workspace.Terrain,"WaterWaveSize",0)
 		F.optSet("motion",workspace.Terrain,"WaterWaveSpeed",0)
-	elseif f=="everything" then
-		F.optSet("everything",Lighting,"Ambient",WHITE)
-		F.optSet("everything",Lighting,"OutdoorAmbient",WHITE)
-		F.optSet("everything",Lighting,"FogColor",WHITE)
-		F.optSet("everything",workspace.Terrain,"WaterColor",WHITE)
-		S.optTerrainColors={}
-		for _,m in Enum.Material:GetEnumItems() do
-			pcall(function()
-				S.optTerrainColors[m]=workspace.Terrain:GetMaterialColor(m)
-				workspace.Terrain:SetMaterialColor(m,WHITE)
-			end)
-		end
 	end
 	local handler
 	if f=="texture" then handler=F.optHandleTexture
@@ -1388,7 +1355,8 @@ function F.optActivateFeature(f)
 				for _,inst in root:GetDescendants() do
 					if not S.optActive[f] or S.optGen[f]~=g then return end
 					if F.isGhostInstance(inst) then
-					elseif (f=="animation" or f=="effects") and F.optIsPlayerCharacter(inst) then
+					elseif F.optIsPlayerCharacter(inst) then
+						-- ★ プレイヤーキャラは一切触らない(動けなくなる原因)
 					else pcall(handler,inst) end
 					n+=1
 					if n%400==0 then task.wait() end
@@ -1410,18 +1378,6 @@ function F.optDeactivateFeature(f)
 	if f=="animation" then
 		if S.optAnimConn then S.optAnimConn:Disconnect();S.optAnimConn=nil end
 		S.optAnimators={}
-		task.spawn(function()
-			pcall(function()
-				local char=player.Character
-				local a=char and char:FindFirstChild("Animate")
-				if a then a.Enabled=false; task.wait(); a.Enabled=true end
-			end)
-		end)
-	elseif f=="effects" then
-		pcall(function()
-			if S.optSavedQuality then settings().Rendering.QualityLevel=S.optSavedQuality end
-		end)
-		S.optSavedQuality=nil
 	elseif f=="everything" then
 		if S.optTerrainColors then
 			for m,c in S.optTerrainColors do
@@ -1432,11 +1388,14 @@ function F.optDeactivateFeature(f)
 	end
 end
 function F.applyOptimizerLevel(level)
-	local want={texture=false,animation=false,effects=false,motion=false,everything=false}
-	if level>=1 then want.texture=true end
-	if level>=2 then
-		want.animation=true; want.effects=true; want.motion=true; want.everything=true
-	end
+	-- ★ Lv2 は animation / everything を無効化してキャラが動けるように
+	local want={
+		texture   = level >= 1,
+		animation = false,
+		effects   = level >= 2,
+		motion    = level >= 2,
+		everything = false,
+	}
 	for _,f in ipairs({"texture","animation","effects","motion","everything"}) do
 		if want[f] and not S.optActive[f] then F.optActivateFeature(f)
 		elseif not want[f] and S.optActive[f] then F.optDeactivateFeature(f) end
@@ -1444,10 +1403,10 @@ function F.applyOptimizerLevel(level)
 end
 function F.optOnAdded(inst)
 	if F.isGhostInstance(inst) then return end
+	if F.optIsPlayerCharacter(inst) then return end
 	for _,f in ipairs({"texture","animation","effects","motion","everything"}) do
 		if S.optActive[f] then
 			pcall(function()
-				if (f=="animation" or f=="effects") and F.optIsPlayerCharacter(inst) then return end
 				if f=="texture" then F.optHandleTexture(inst)
 				elseif f=="animation" then F.optHandleAnimation(inst)
 				elseif f=="effects" then F.optHandleEffects(inst)
@@ -1704,6 +1663,11 @@ function F.maybeAutoInvisForSteal()
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	F.setInvisible(true)
+	local waitStart = os.clock()
+	while os.clock() - waitStart < 0.6 do
+		if S.invisibleEnabled and S.invisibleVirtualPos then break end
+		RunService.Heartbeat:Wait()
+	end
 end
 
 function F.isFinite(n):boolean return n==n and n~=math.huge and n~=-math.huge end
@@ -1837,7 +1801,7 @@ function F.setInfiniteJump(enabled)
 	end
 end
 
--- ===== Invisible =====
+-- ===== Invisible (うつ伏せ修正版) =====
 function F.destroyGhost()
 	if S.invisibleGhostFolder then
 		pcall(function() S.invisibleGhostFolder:Destroy() end)
@@ -2189,7 +2153,6 @@ function F.updateInvisibleMovement(humanoid, dt)
 	return isMoving
 end
 
--- ★ 復活: 自拠点（respawnTPPosition）接近で自動解除
 function F.checkInvisibleAutoDisable()
 	if not S.invisibleEnabled then return end
 	if S.isTeleporting then return end
@@ -2240,7 +2203,6 @@ function F.startInvisibleLoop()
 
 		local isMoving = F.updateInvisibleMovement(humanoid, dt)
 
-		-- ★ 0.1秒間隔で基地接近チェック
 		local now = os.clock()
 		if now - (S.invisibleLastCheck or 0) > 0.1 then
 			S.invisibleLastCheck = now
@@ -2270,8 +2232,9 @@ function F.startInvisibleLoop()
 			end
 		end
 
+		-- ★ うつ伏せ姿勢: +90° (腹ばい)
 		local realPos = S.invisibleVirtualPos - Vector3.new(0, S.invisibleDepth, 0)
-		root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw or 0, 0)
+		root.CFrame = CFrame.new(realPos) * CFrame.Angles(math.rad(90), S.invisibleFaceYaw or 0, 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
 		F.applyInvisibleCameraOffset(humanoid, char, root)
@@ -3124,7 +3087,7 @@ function F.setAutoStealAll(enabled)
 	end
 end
 
--- ===== Auto Grab =====
+-- ===== Auto Grab (盗む前に Auto Invis 発動) =====
 function F.autoGrabClearState()
 	S.autoGrabStealActive=false
 	S.autoGrabCurrentPrompt=nil
@@ -3142,6 +3105,8 @@ function F.runAutoGrab()
 		if now-S.lastStealTime<CONST.STEAL_COOLDOWN then return end
 		if S.bypassInProgress then return end
 		if S.isTeleporting then return end
+		if S.invisibleSuspend then return end
+		if S.surfaceForTool then return end
 
 		local pos=F.getEffectivePosition()
 
@@ -3165,12 +3130,21 @@ function F.runAutoGrab()
 		S.lastStealTime = now
 		S.autoGrabStealActive = true
 
-		F.maybeAutoInvisForSteal()
-
 		local modeText = S.grabMode=="All" and "All" or "Target"
 
 		task.spawn(function()
 			local ok, err = pcall(function()
+				-- ★ 盗む前に Auto Invis 発動
+				if S.autoInvisOnStealEnabled and not S.invisibleEnabled then
+					F.setInvisible(true)
+					local waitStart = os.clock()
+					while os.clock() - waitStart < 0.6 do
+						if S.invisibleEnabled and S.invisibleVirtualPos then break end
+						RunService.Heartbeat:Wait()
+					end
+					RunService.Heartbeat:Wait()
+				end
+
 				local part = F.getPromptPart(prompt)
 				local beforeEnabled = prompt.Enabled
 				local beforePos = part and part.Position
@@ -3389,8 +3363,9 @@ function F.doInstantTeleport(char,root,targetPos)
 		S.invisibleVirtualPos=targetPos
 		S.invisibleVirtualVelY=0
 		S.invisibleFaceYaw=math.atan2(-lookDir.X, -lookDir.Z)
+		-- ★ うつ伏せ: +90°
 		local realPos = targetPos - Vector3.new(0, S.invisibleDepth, 0)
-		root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw, 0)
+		root.CFrame = CFrame.new(realPos) * CFrame.Angles(math.rad(90), S.invisibleFaceYaw, 0)
 		root.AssemblyLinearVelocity=Vector3.zero
 		root.AssemblyAngularVelocity=Vector3.zero
 		if humanoid then
@@ -3443,8 +3418,9 @@ function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 			local curPos=startPos:Lerp(targetPos,eased)
 			S.invisibleVirtualPos=curPos
 			S.invisibleVirtualVelY=0
+			-- ★ うつ伏せ: +90°
 			local realPos = curPos - Vector3.new(0, S.invisibleDepth, 0)
-			root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw, 0)
+			root.CFrame = CFrame.new(realPos) * CFrame.Angles(math.rad(90), S.invisibleFaceYaw, 0)
 			root.AssemblyLinearVelocity=Vector3.zero
 			root.AssemblyAngularVelocity=Vector3.zero
 			if humanoid then
@@ -3568,7 +3544,16 @@ function F.instantSteal()
 	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
 	F.setStatus("Insta Steal: 盗み実行中...",Color3.fromRGB(0,180,255))
 
-	F.maybeAutoInvisForSteal()
+	-- ★ 盗む前に Auto Invis
+	if S.autoInvisOnStealEnabled and not S.invisibleEnabled then
+		F.setInvisible(true)
+		local waitStart = os.clock()
+		while os.clock() - waitStart < 0.6 do
+			if S.invisibleEnabled and S.invisibleVirtualPos then break end
+			RunService.Heartbeat:Wait()
+		end
+		RunService.Heartbeat:Wait()
+	end
 
 	local resolvedPos=F.resolveTargetPosition(tpTargetPos)
 	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
@@ -3903,6 +3888,7 @@ if UI.resetConfigBtn then
 			S.unwalkEnabled=false
 			S.antiRagdollEnabled=false
 			S.autoInvisOnStealEnabled=false
+			S.optimizerLevel=0
 			S.currentWalkSpeed=CFG.currentWalkSpeed
 			S.currentGrabRadius=CFG.currentGrabRadius
 			S.grabMode=CFG.grabMode
@@ -4120,15 +4106,28 @@ pcall(function()
 end)
 
 pcall(function()
+	-- ★ 起動時復元 (全機能対応)
 	if S.noclipEnabled then task.spawn(function() task.wait(1); F.setNoclip(true) end) end
 	if S.infiniteJumpEnabled then task.spawn(function() task.wait(1); F.setInfiniteJump(true) end) end
 	if S.invisibleEnabled then task.spawn(function() task.wait(1); F.setInvisible(true) end) end
 	if S.autoGrabEnabled then task.spawn(function() task.wait(1); F.setAutoGrab(true) end) end
 	if S.unwalkEnabled then task.spawn(function() task.wait(1); F.setUnWalk(true) end) end
 	if S.antiRagdollEnabled then task.spawn(function() task.wait(1); F.setAntiRagdoll(true) end) end
-	if S.optimizerEnabled and S.optimizerLevel>0 then
+	if S.optimizerLevel and S.optimizerLevel > 0 then
 		task.spawn(function() task.wait(1); F.setOptimizerLevel(S.optimizerLevel) end)
 	end
+
+	-- ★ スライダー/モード値も復元
+	S.currentSpeed = SAVED.currentSpeed or 200
+	S.currentWalkSpeed = SAVED.currentWalkSpeed or 30
+	S.currentGrabRadius = SAVED.currentGrabRadius or 20
+	S.currentMode = SAVED.currentMode or "Tween"
+	S.grabMode = SAVED.grabMode or "All"
+	S.selectedTargetUid = SAVED.selectedTargetUid
+	S.autoReturnEnabled = SAVED.autoReturnEnabled or false
+	S.bypassModeEnabled = SAVED.bypassModeEnabled or false
+	S.autoInvisOnStealEnabled = SAVED.autoInvisOnStealEnabled or false
+
 	F.updateModeButtons(); F.refreshToggles()
 	F.updateTweenSliderUI(S.currentSpeed)
 	F.updateWsSliderUI(S.currentWalkSpeed)
@@ -4152,7 +4151,7 @@ print("[Mrox P2] all done")
 end -- end PART 2
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 3 : Lagger + Semi TP Walk
+-- PART 3 : Lagger + Semi TP Walk (変更なし)
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P3] start")
