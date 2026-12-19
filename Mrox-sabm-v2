@@ -848,6 +848,9 @@ local S={
 	antiRagdollEnabled=SAVED.antiRagdollEnabled or false,
 	antiRagdollConn=nil,
 	antiRagdollLastCheck=0,
+	antiRagdollLastGoodCFrame=nil,
+	antiRagdollLastGoodPos=nil,
+	antiRagdollLastForce=0,
 	autoReturnEnabled=SAVED.autoReturnEnabled or false,
 	bypassModeEnabled=SAVED.bypassModeEnabled or false,
 	_bypassGlitchLastTime=0,
@@ -904,6 +907,10 @@ local S={
 	invisibleSurfacePos=nil,
 	invisibleSavedWalkSpeed=nil,
 	invisibleSavedMaxHealth=nil,
+	invisibleAutoDisabled=false,
+	invisibleLastCollectCheck=0,
+	ownCollectZoneCache=nil,
+	ownCollectZoneCacheTime=0,
 	surfaceForTool=false,
 	_wasSurfaceForTool=false,
 	toolHookConn=nil,
@@ -948,7 +955,11 @@ local CONST={
 	BYPASS_SPIN_SPEED=5,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
 	INVISIBLE_AUTO_DISABLE_DIST=3.0,
-	ANTI_RAGDOLL_CHECK_INTERVAL=0.05,
+	COLLECT_ZONE_DISABLE_DIST=15.0,
+	COLLECT_ZONE_REENABLE_DIST=30.0,
+	ANTI_RAGDOLL_CHECK_INTERVAL=0.02,
+	ANTI_RAGDOLL_HIGH_SPEED=100,
+	ANTI_RAGDOLL_RESTORE_DIST=10,
 	TWEEN_ARC_ALTITUDE=250,
 	AUTO_GRAB_STEAL_TIMEOUT=1.5,
 }
@@ -1542,7 +1553,7 @@ function F.setUnWalk(enabled)
 	end
 end
 
--- ===== Anti Ragdoll =====
+-- ===== Anti Ragdoll (強化版) =====
 function F.doAntiRagdollForce()
 	if not S.antiRagdollEnabled then return end
 	local char = player.Character
@@ -1550,41 +1561,53 @@ function F.doAntiRagdollForce()
 	local humanoid = char:FindFirstChildOfClass("Humanoid")
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not humanoid or not root then return end
-	
-	local state = humanoid:GetState()
-	local isRagdolled = false
-	if state == Enum.HumanoidStateType.Physics 
-		or state == Enum.HumanoidStateType.Ragdoll 
-		or state == Enum.HumanoidStateType.FallingDown then
-		isRagdolled = true
+
+	-- ★ 保存位置（直近の正常位置）
+	local savedCFrame = S.antiRagdollLastGoodCFrame or root.CFrame
+	local savedPos = S.antiRagdollLastGoodPos or root.Position
+
+	-- ★ 即座に物理停止（高速飛翔防止）
+	root.Anchored = true
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+
+	-- ★ サーバー側ragdoll終了
+	pcall(function()
+		player:SetAttribute("RagdollEndTime", workspace:GetServerTimeNow())
+	end)
+
+	-- ★ ragdoll拘束を破壊
+	for _, desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BallSocketConstraint") 
+			or (desc:IsA("Attachment") and desc.Name:find("RagdollAttachment")) then
+			pcall(function() desc:Destroy() end)
+		end
 	end
-	
-	if not isRagdolled then
+
+	-- ★ Running状態へ強制遷移
+	if humanoid.Health > 0 then
 		pcall(function()
-			local endTime = player:GetAttribute("RagdollEndTime")
-			if endTime and (endTime - workspace:GetServerTimeNow()) > 0 then
-				isRagdolled = true
-			end
+			humanoid:ChangeState(Enum.HumanoidStateType.Running)
 		end)
 	end
-	
-	if isRagdolled then
-		pcall(function()
-			player:SetAttribute("RagdollEndTime", workspace:GetServerTimeNow())
-		end)
-		for _, desc in ipairs(char:GetDescendants()) do
-			if desc:IsA("BallSocketConstraint") 
-				or (desc:IsA("Attachment") and desc.Name:find("RagdollAttachment")) then
-				pcall(function() desc:Destroy() end)
-			end
+
+	-- ★ 大きく飛ばされていたら元位置へ復元
+	if savedCFrame then
+		local displacement = (root.Position - savedPos).Magnitude
+		if displacement > CONST.ANTI_RAGDOLL_RESTORE_DIST then
+			root.CFrame = savedCFrame
 		end
-		if humanoid.Health > 0 then
-			pcall(function()
-				humanoid:ChangeState(Enum.HumanoidStateType.Running)
-			end)
-		end
-		root.Anchored = false
 	end
+
+	-- ★ 次フレームでアンカー解除（加速度リセット）
+	task.spawn(function()
+		task.wait()
+		if root and root.Parent then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			root.Anchored = false
+		end
+	end)
 end
 
 function F.setAntiRagdoll(enabled)
@@ -1596,15 +1619,47 @@ function F.setAntiRagdoll(enabled)
 		S.antiRagdollConn = nil
 	end
 	if enabled then
-		F.doAntiRagdollForce()
+		S.antiRagdollLastGoodCFrame = nil
+		S.antiRagdollLastGoodPos = nil
+		S.antiRagdollLastForce = 0
 		S.antiRagdollConn = RunService.Heartbeat:Connect(function()
 			if not S.antiRagdollEnabled then return end
-			local now = os.clock()
-			if now - S.antiRagdollLastCheck < CONST.ANTI_RAGDOLL_CHECK_INTERVAL then return end
-			S.antiRagdollLastCheck = now
-			F.doAntiRagdollForce()
+			local char = player.Character
+			if not char then return end
+			local humanoid = char:FindFirstChildOfClass("Humanoid")
+			local root = char:FindFirstChild("HumanoidRootPart")
+			if not humanoid or not root then return end
+
+			local state = humanoid:GetState()
+			local isRagdolled = (state == Enum.HumanoidStateType.Physics 
+				or state == Enum.HumanoidStateType.Ragdoll 
+				or state == Enum.HumanoidStateType.FallingDown)
+
+			if not isRagdolled then
+				pcall(function()
+					local endTime = player:GetAttribute("RagdollEndTime")
+					if endTime and (endTime - workspace:GetServerTimeNow()) > 0 then
+						isRagdolled = true
+					end
+				end)
+			end
+
+			if isRagdolled then
+				-- ★ 高速時は即座に処理（速度閾値超えは無条件）
+				local speed = root.AssemblyLinearVelocity.Magnitude
+				local now = os.clock()
+				local highSpeed = speed > CONST.ANTI_RAGDOLL_HIGH_SPEED
+				if highSpeed or (now - S.antiRagdollLastForce > CONST.ANTI_RAGDOLL_CHECK_INTERVAL) then
+					S.antiRagdollLastForce = now
+					F.doAntiRagdollForce()
+				end
+			else
+				-- ★ 正常時は毎フレーム位置を記録
+				S.antiRagdollLastGoodCFrame = root.CFrame
+				S.antiRagdollLastGoodPos = root.Position
+			end
 		end)
-		F.setStatus("Anti Ragdoll ON", Color3.fromRGB(0, 220, 140))
+		F.setStatus("Anti Ragdoll ON (高速飛翔防止)", Color3.fromRGB(0, 220, 140))
 	else
 		F.setStatus("Anti Ragdoll OFF", Color3.fromRGB(180, 180, 190))
 	end
@@ -1875,16 +1930,13 @@ function F.createGhost()
 	end
 end
 
--- ★ 新規: ゴーストの静的オフセットを計算（アニメーションなし用）
 function F.buildGhostOffsets()
 	local char = player.Character
 	if not char then return end
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
-	
 	local yaw = S.invisibleFaceYaw or 0
 	local virtualRef = CFrame.new(S.invisibleVirtualPos) * CFrame.Angles(0, yaw, 0)
-	
 	S.invisibleGhostOffsets = {}
 	for realPart, ghostPart in pairs(S.invisibleGhostParts) do
 		if realPart and realPart.Parent then
@@ -1966,7 +2018,7 @@ function F.findAnimation(animate, ...)
 		if folder then
 			local anim=folder:FindFirstChildWhichIsA("Animation")
 			if anim then return anim end
-		end
+		endかや
 	end
 	return nil
 end
@@ -2074,7 +2126,6 @@ function F.applyInvisibleCameraOffset(humanoid)
 	humanoid.CameraOffset = Vector3.new(-depth * math.sin(yaw), 0, depth * math.cos(yaw))
 end
 
--- ★ 変更: ゴーストを静的オフセット＋地面スナップで配置（アニメーションなし、足を地面に）
 function F.updateGhostFromReal()
 	if not S.invisibleGhostFolder or not S.invisibleGhostFolder.Parent then return end
 	local virtualPos = S.invisibleVirtualPos
@@ -2082,7 +2133,6 @@ function F.updateGhostFromReal()
 	local yaw = S.invisibleFaceYaw or 0
 	local ghostRoot = CFrame.new(virtualPos) * CFrame.Angles(0, yaw, 0)
 	
-	-- オフセットが無ければフォールバック（キャラの現在ポーズを使用）
 	if not S.invisibleGhostOffsets or next(S.invisibleGhostOffsets) == nil then
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -2097,7 +2147,6 @@ function F.updateGhostFromReal()
 		return
 	end
 	
-	-- 最低部（足）を探す
 	local lowestBottom = math.huge
 	for realPart, ghostPart in pairs(S.invisibleGhostParts) do
 		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
@@ -2110,7 +2159,6 @@ function F.updateGhostFromReal()
 		end
 	end
 	
-	-- 地面に合わせる
 	local groundY = virtualPos.Y - CONST.GROUND_OFFSET
 	local adjust = 0
 	if lowestBottom < math.huge then
@@ -2119,7 +2167,6 @@ function F.updateGhostFromReal()
 	end
 	local adjustedRoot = ghostRoot + Vector3.new(0, adjust, 0)
 	
-	-- ゴースト配置
 	for realPart, ghostPart in pairs(S.invisibleGhostParts) do
 		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
 			local offset = S.invisibleGhostOffsets[realPart]
@@ -2173,6 +2220,100 @@ function F.updateInvisibleMovement(humanoid, dt)
 	return isMoving
 end
 
+-- ===== 新規: 自拠点Collect Zone検出 =====
+function F.findOwnCollectZone()
+	local now = os.clock()
+	-- キャッシュチェック
+	if S.ownCollectZoneCache then
+		if S.ownCollectZoneCache.Parent then
+			if now - S.ownCollectZoneCacheTime < 3 then
+				return S.ownCollectZoneCache
+			end
+		else
+			S.ownCollectZoneCache = nil
+		end
+	end
+
+	local ownPlot = F.getOwnPlot()
+	if not ownPlot then return nil end
+
+	-- own plot内を検索
+	for _, desc in ipairs(ownPlot:GetDescendants()) do
+		if desc:IsA("ProximityPrompt") then
+			local at = (desc.ActionText or ""):lower()
+			local ot = (desc.ObjectText or ""):lower()
+			local combined = at .. " " .. ot
+			if combined:find("collect") or combined:find("deposit") or combined:find("sell")
+				or combined:find("store") or combined:find("cash") or combined:find("earn")
+				or combined:find("納品") or combined:find("回収") then
+				local part = F.getPromptPart(desc)
+				if part then
+					S.ownCollectZoneCache = part
+					S.ownCollectZoneCacheTime = now
+					return part
+				end
+			end
+		elseif desc:IsA("BasePart") then
+			local n = desc.Name:lower()
+			if n:find("collect") or n:find("dropzone") or n:find("sellzone")
+				or n:find("deposit") or n:find("cashzone") then
+				S.ownCollectZoneCache = desc
+				S.ownCollectZoneCacheTime = now
+				return desc
+			end
+		end
+	end
+
+	-- フォールバック: workspace全体を検索（own plot近傍）
+	local ownPlotCenter = ownPlot:GetPivot().Position
+	for _, desc in ipairs(workspace:GetDescendants()) do
+		if desc:IsA("ProximityPrompt") then
+			local at = (desc.ActionText or ""):lower()
+			local ot = (desc.ObjectText or ""):lower()
+			local combined = at .. " " .. ot
+			if combined:find("collect") or combined:find("deposit") or combined:find("sell")
+				or combined:find("store") or combined:find("cash") or combined:find("earn") then
+				local part = F.getPromptPart(desc)
+				if part and (part.Position - ownPlotCenter).Magnitude < 100 then
+					S.ownCollectZoneCache = part
+					S.ownCollectZoneCacheTime = now
+					return part
+				end
+			end
+		end
+	end
+
+	return nil
+end
+
+-- ★ 新規: Collect Zone接近時に自動解除
+function F.checkInvisibleCollectZone()
+	if not S.invisibleEnabled then return end
+	if S.isTeleporting then return end
+	if S.bypassInProgress then return end
+	if S.invisibleSuspend then return end
+	if not S.invisibleVirtualPos then return end
+
+	local collectZone = F.findOwnCollectZone()
+	if not collectZone then return end
+
+	local dist = (S.invisibleVirtualPos - collectZone.Position).Magnitude
+	if dist < CONST.COLLECT_ZONE_DISABLE_DIST then
+		S.invisibleAutoDisabled = true
+		F.setInvisible(false)
+		F.setStatus("Collect Zone接近 → Invisible自動解除", Color3.fromRGB(255, 200, 100))
+	end
+end
+
+-- ★ 新規: 盗み成功後にInvisible再アクティブ
+function F.tryReenableInvisible()
+	if S.invisibleAutoDisabled and not S.invisibleEnabled then
+		S.invisibleAutoDisabled = false
+		F.setInvisible(true)
+		F.setStatus("ブレインロット盗難成功 → Invisible再アクティブ", Color3.fromRGB(0, 220, 255))
+	end
+end
+
 function F.startInvisibleLoop()
 	if S.invisibleHeartbeatConn then S.invisibleHeartbeatConn:Disconnect() end
 	S.invisibleHeartbeatConn=RunService.Heartbeat:Connect(function(dt)
@@ -2204,6 +2345,14 @@ function F.startInvisibleLoop()
 		end
 
 		local isMoving = F.updateInvisibleMovement(humanoid, dt)
+
+		-- ★ Collect Zone接近チェック（0.1秒間隔）
+		local now = os.clock()
+		if now - (S.invisibleLastCollectCheck or 0) > 0.1 then
+			S.invisibleLastCollectCheck = now
+			F.checkInvisibleCollectZone()
+			if not S.invisibleEnabled then return end
+		end
 
 		if S.surfaceForTool then
 			root.CFrame = CFrame.new(S.invisibleVirtualPos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
@@ -2244,6 +2393,9 @@ end
 
 function F.setInvisible(enabled)
 	S.invisibleEnabled=enabled
+	if enabled then
+		S.invisibleAutoDisabled = false
+	end
 	F.refreshToggles()
 	F.persistConfig()
 
@@ -2264,6 +2416,7 @@ function F.setInvisible(enabled)
 		local gy=F.resolveVirtualGround(S.invisibleVirtualPos)
 		S.invisibleVirtualPos=Vector3.new(S.invisibleVirtualPos.X,gy,S.invisibleVirtualPos.Z)
 		S.invisibleVirtualVelY=0
+		S.invisibleLastCollectCheck = 0
 
 		local look=root.CFrame.LookVector
 		S.invisibleFaceYaw=math.atan2(-look.X, -look.Z)
@@ -2275,7 +2428,7 @@ function F.setInvisible(enabled)
 		end)
 
 		F.createGhost()
-		F.buildGhostOffsets()  -- ★ ゴーストの静的オフセットを計算
+		F.buildGhostOffsets()
 		F.hideRealCharacterLocally(char)
 		F.loadInvisibleAnimations(char)
 
@@ -2803,6 +2956,8 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 				if humanoid.Health <= 0 then break end
 				if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
 					stealSuccess = true
+					-- ★ 盗み成功 → Invisible再アクティブ試行
+					F.tryReenableInvisible()
 					break
 				end
 				RunService.Heartbeat:Wait()
@@ -3141,6 +3296,8 @@ function F.runAutoGrab()
 					if S.autoGrabCurrentPrompt ~= prompt then break end
 					if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
 						detected = true
+						-- ★ 盗み成功 → Invisible再アクティブ試行
+						F.tryReenableInvisible()
 						break
 					end
 					RunService.Heartbeat:Wait()
@@ -3481,7 +3638,6 @@ function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 	S.activeConn = conn
 end
 
--- ★ 変更: 3studs以内で自動 invisible 解除
 function F.instantSteal()
 	local char=player.Character
 	if not char then F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100)); return end
@@ -3522,7 +3678,6 @@ function F.instantSteal()
 	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
 	S.isTeleporting=true
 
-	-- ★ Bypass mode時: TP → prompt → 0.7秒ゆっくりスピン → auto return
 	if S.bypassModeEnabled and not S.invisibleEnabled then
 		F.doInstantTeleport(char, root, resolvedPos)
 		if player.Character ~= char then S.isTeleporting = false; return end
@@ -3571,7 +3726,6 @@ function F.instantSteal()
 		end)
 	end
 
-	-- ★ 3 studs 以内で auto-disable invisible するヘルパー
 	local function autoDisableInvisibleIfClose(targetPos)
 		if not S.invisibleEnabled then return false end
 		local dist = (S.invisibleVirtualPos - targetPos).Magnitude
@@ -3589,9 +3743,15 @@ function F.instantSteal()
 		F.doInstantTeleport(char,root,resolvedPos)
 		task.wait(0.05)
 		if player.Character~=char then S.isTeleporting=false; return end
-		-- ★ TP後、3studs以内なら invisible 解除
 		autoDisableInvisibleIfClose(resolvedPos)
 		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
+		-- ★ 盗み成功後の再アクティブスケジュール
+		task.spawn(function()
+			task.wait(0.3)
+			if S.invisibleAutoDisabled and not S.invisibleEnabled then
+				F.tryReenableInvisible()
+			end
+		end)
 		S.isTeleporting=false
 		S.lastTeleportTime=os.clock()
 		F.setStatus("Insta Steal 完了 (Instant)",Color3.fromRGB(100,220,120))
@@ -3599,9 +3759,15 @@ function F.instantSteal()
 	else
 		F.doTweenTeleport(char,root,resolvedPos,S.currentSpeed,function()
 			if player.Character==char then
-				-- ★ TP後、3studs以内なら invisible 解除
 				autoDisableInvisibleIfClose(resolvedPos)
 				F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
+				-- ★ 盗み成功後の再アクティブスケジュール
+				task.spawn(function()
+					task.wait(0.3)
+					if S.invisibleAutoDisabled and not S.invisibleEnabled then
+						F.tryReenableInvisible()
+					end
+				end)
 			end
 			doAutoReturnIfNeeded()
 		end)
@@ -3817,7 +3983,12 @@ if UI.noGravityBtn then
 	UI.noGravityBtn.MouseButton1Click:Connect(function() pcall(function() F.setNoGravity(not S.noGravityEnabled) end) end)
 end
 if UI.invisibleBtn then
-	UI.invisibleBtn.MouseButton1Click:Connect(function() pcall(function() F.setInvisible(not S.invisibleEnabled) end) end)
+	UI.invisibleBtn.MouseButton1Click:Connect(function() 
+		pcall(function() 
+			S.invisibleAutoDisabled = false
+			F.setInvisible(not S.invisibleEnabled) 
+		end) 
+	end)
 end
 if UI.autoGrabBtn then
 	UI.autoGrabBtn.MouseButton1Click:Connect(function() pcall(function() F.setAutoGrab(not S.autoGrabEnabled) end) end)
@@ -3866,6 +4037,7 @@ if UI.resetConfigBtn then
 			S.autoGrabEnabled=false
 			S.unwalkEnabled=false
 			S.antiRagdollEnabled=false
+			S.invisibleAutoDisabled=false
 			S.currentWalkSpeed=CFG.currentWalkSpeed
 			S.currentGrabRadius=CFG.currentGrabRadius
 			S.grabMode=CFG.grabMode
@@ -4046,6 +4218,10 @@ pcall(function()
 		S.lastValidGroundY=nil
 		S.autoStealAllEnabled=false
 		S.autoStealAllCancelled=true
+		S.invisibleAutoDisabled=false
+		S.invisibleLastCollectCheck=0
+		S.ownCollectZoneCache=nil
+		S.ownCollectZoneCacheTime=0
 		F.autoGrabClearState()
 		if S.invisibleHeartbeatConn then S.invisibleHeartbeatConn:Disconnect(); S.invisibleHeartbeatConn=nil end
 		if S.invisibleJumpConn then S.invisibleJumpConn:Disconnect(); S.invisibleJumpConn=nil end
@@ -4537,4 +4713,4 @@ end)
 print("[Mrox P3] all done")
 end -- end PART 3
 
-print("[Mrox] FULL SCRIPT LOADED")
+print("[Mrox] FULL SCRIPT LOADED")さな
