@@ -1,0 +1,4349 @@
+-- ============================================================
+--  Mrox SABM script (Full Combined: P1 + P2 + P3)
+--  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
+-- ============================================================
+print("[Mrox] FULL SCRIPT START")
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- PART 1 : UI Setup (P1) - モバイル対応
+-- ═══════════════════════════════════════════════════════════════════════════
+do
+local Players=game:GetService("Players")
+local UserInputService=game:GetService("UserInputService")
+local RunService=game:GetService("RunService")
+local ReplicatedStorage=game:GetService("ReplicatedStorage")
+local Lighting=game:GetService("Lighting")
+local player=Players.LocalPlayer
+local playerGui=player:WaitForChild("PlayerGui",30)
+if not playerGui then warn("[MroxSABM] PlayerGui が見つかりません") return end
+local existing=playerGui:FindFirstChild("MroxSABMScript")
+if existing then existing:Destroy() end
+
+local IS_MOBILE=UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+local IS_TABLET=UserInputService.TouchEnabled and UserInputService.KeyboardEnabled
+local IS_PC=UserInputService.KeyboardEnabled and not UserInputService.TouchEnabled
+local DEVICE_TYPE=IS_PC and "PC" or (IS_TABLET and "Tablet" or "Mobile")
+
+local UI_WIDTH=IS_PC and 300 or (IS_TABLET and 230 or 200)
+local UI_HEIGHT=IS_PC and 460 or (IS_TABLET and 360 or 330)
+local BW=IS_PC and 265 or (IS_TABLET and 200 or 180)
+local BH=IS_PC and 30 or (IS_TABLET and 24 or 22)
+local GAP=IS_PC and 6 or (IS_TABLET and 4 or 3)
+local FS=IS_PC and 14 or (IS_TABLET and 11 or 10)
+local FS_SMALL=IS_PC and 11 or (IS_TABLET and 9 or 9)
+local SLIDER_BLOCK_H=32
+local SLIDER_GAP=4
+local BTN_OFF_COLOR=Color3.fromRGB(70,70,80)
+local BTN_ON_COLOR=Color3.fromRGB(0,180,120)
+local HAS_FILESYSTEM=(typeof(writefile)=="function" and typeof(readfile)=="function")
+
+local function getConfigPath():string
+	return ("MroxSABM_config_%d.json"):format(player.UserId)
+end
+
+local DEFAULT_CONFIG={
+	currentMode="Tween",currentSpeed=200,autoReturnEnabled=false,
+	bypassModeEnabled=false,autoStealAllEnabled=false,
+	noclipEnabled=false,infiniteJumpEnabled=false,noGravityEnabled=false,
+	invisibleEnabled=false,autoGrabEnabled=false,optimizerEnabled=false,
+	unwalkEnabled=false,currentWalkSpeed=30,currentGrabRadius=20,
+	grabMode="All",selectedTargetUid=nil,
+	INSTANT_HOLD_TIME=0.05,AUTO_RETURN_DELAY=0.1,
+	lagSwitchEnabled=false,lagStrength=16000,lagMethod="Packet",
+	semiTPWalkEnabled=false,semiTPWalkSpeed=50,
+}
+
+local function loadConfig():{[string]:any}
+	if HAS_FILESYSTEM then
+		local ok,content=pcall(function()
+			local path=getConfigPath()
+			if isfile and isfile(path) then return readfile(path) end
+			return nil
+		end)
+		if ok and content then
+			local decodeOk,decoded=pcall(function()
+				if typeof(decodeJSON)=="function" then return decodeJSON(content) end
+				local fn=loadstring or load
+				if fn then
+					local chunk=fn("return "..content)
+					if chunk then return chunk() end
+				end
+				return nil
+			end)
+			if decodeOk and type(decoded)=="table" then return decoded end
+		end
+	end
+	return _G["MroxSABM_memoryConfig"] or {}
+end
+
+local function mergeConfig(loaded:{[string]:any}):{[string]:any}
+	local result={}
+	for k,v in pairs(DEFAULT_CONFIG) do result[k]=v end
+	for k,v in pairs(loaded) do if result[k]~=nil then result[k]=v end end
+	return result
+end
+
+local SAVED_CONFIG=mergeConfig(loadConfig())
+
+local screenGui=Instance.new("ScreenGui")
+screenGui.Name="MroxSABMScript"
+screenGui.ResetOnSpawn=false
+screenGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+screenGui.DisplayOrder=999
+screenGui.IgnoreGuiInset=false
+screenGui.Enabled=true
+screenGui.Parent=playerGui
+
+local mainFrame=Instance.new("Frame")
+mainFrame.Name="MainFrame"
+mainFrame.Size=UDim2.new(0,UI_WIDTH,0,UI_HEIGHT)
+mainFrame.Position=UDim2.new(0.5,-UI_WIDTH/2,0.5,-UI_HEIGHT/2)
+mainFrame.BackgroundColor3=Color3.fromRGB(35,35,42)
+mainFrame.BorderSizePixel=0
+mainFrame.Active=true
+mainFrame.ClipsDescendants=true
+mainFrame.Visible=true
+mainFrame.ZIndex=2
+mainFrame.Parent=screenGui
+
+local mainCorner=Instance.new("UICorner")
+mainCorner.CornerRadius=UDim.new(0,8)
+mainCorner.Parent=mainFrame
+
+local titleBar=Instance.new("Frame")
+titleBar.Name="TitleBar"
+titleBar.Size=UDim2.new(1,0,0,24)
+titleBar.BackgroundColor3=Color3.fromRGB(0,140,220)
+titleBar.BorderSizePixel=0
+titleBar.Active=true
+titleBar.ZIndex=3
+titleBar.Parent=mainFrame
+
+local titleCorner=Instance.new("UICorner")
+titleCorner.CornerRadius=UDim.new(0,8)
+titleCorner.Parent=titleBar
+
+local titleLabel=Instance.new("TextLabel")
+titleLabel.Size=UDim2.new(1,-50,1,0)
+titleLabel.Position=UDim2.new(0,8,0,0)
+titleLabel.BackgroundTransparency=1
+titleLabel.Text=("Mrox SABM [%s]"):format(DEVICE_TYPE)
+titleLabel.TextColor3=Color3.new(1,1,1)
+titleLabel.TextXAlignment=Enum.TextXAlignment.Left
+titleLabel.Font=Enum.Font.GothamBold
+titleLabel.TextSize=IS_MOBILE and 10 or 12
+titleLabel.Active=false
+titleLabel.ZIndex=4
+titleLabel.Parent=titleBar
+
+local minimizeBtn=Instance.new("TextButton")
+minimizeBtn.Size=UDim2.new(0,20,0,20)
+minimizeBtn.Position=UDim2.new(1,-24,0,2)
+minimizeBtn.BackgroundColor3=Color3.fromRGB(80,80,90)
+minimizeBtn.BorderSizePixel=0
+minimizeBtn.Text="−"
+minimizeBtn.TextColor3=Color3.new(1,1,1)
+minimizeBtn.Font=Enum.Font.GothamBold
+minimizeBtn.TextSize=14
+minimizeBtn.Active=true
+minimizeBtn.ZIndex=5
+minimizeBtn.Parent=titleBar
+
+local minCorner=Instance.new("UICorner")
+minCorner.CornerRadius=UDim.new(0,6)
+minCorner.Parent=minimizeBtn
+
+local minimizedFrame=Instance.new("Frame")
+minimizedFrame.Size=UDim2.new(0,80,0,32)
+minimizedFrame.Position=UDim2.new(0.5,-40,0.5,-16)
+minimizedFrame.BackgroundColor3=Color3.fromRGB(0,140,220)
+minimizedFrame.BorderSizePixel=0
+minimizedFrame.Active=true
+minimizedFrame.Visible=false
+minimizedFrame.ZIndex=10
+minimizedFrame.Parent=screenGui
+
+local minFrameCorner=Instance.new("UICorner")
+minFrameCorner.CornerRadius=UDim.new(0,16)
+minFrameCorner.Parent=minimizedFrame
+
+local minFrameStroke=Instance.new("UIStroke")
+minFrameStroke.Color=Color3.fromRGB(0,200,255)
+minFrameStroke.Thickness=2
+minFrameStroke.Parent=minimizedFrame
+
+local mroxBtn=Instance.new("TextButton")
+mroxBtn.Size=UDim2.new(1,0,1,0)
+mroxBtn.BackgroundTransparency=1
+mroxBtn.BorderSizePixel=0
+mroxBtn.Text="Mrox"
+mroxBtn.TextColor3=Color3.new(1,1,1)
+mroxBtn.Font=Enum.Font.GothamBold
+mroxBtn.TextSize=13
+mroxBtn.Active=true
+mroxBtn.ZIndex=11
+mroxBtn.Parent=minimizedFrame
+
+local tabBar=Instance.new("Frame")
+tabBar.Size=UDim2.new(1,-12,0,22)
+tabBar.Position=UDim2.new(0,6,0,28)
+tabBar.BackgroundColor3=Color3.fromRGB(50,50,58)
+tabBar.BorderSizePixel=0
+tabBar.Active=true
+tabBar.ZIndex=3
+tabBar.Parent=mainFrame
+
+local tabBarCorner=Instance.new("UICorner")
+tabBarCorner.CornerRadius=UDim.new(0,5)
+tabBarCorner.Parent=tabBar
+
+local TAB_NAMES={"Steal","Toggles","Perf"}
+local tabButtons:{[string]:TextButton}={}
+local tabPages:{[string]:Frame}={}
+
+for i,name in ipairs(TAB_NAMES) do
+	local w=1/#TAB_NAMES
+	local btn=Instance.new("TextButton")
+	btn.Size=UDim2.new(w,0,1,0)
+	btn.Position=UDim2.new(w*(i-1),0,0,0)
+	btn.BackgroundTransparency=1
+	btn.BorderSizePixel=0
+	btn.Text=name
+	btn.TextColor3=Color3.fromRGB(200,200,210)
+	btn.Font=Enum.Font.GothamBold
+	btn.TextSize=IS_MOBILE and 10 or 11
+	btn.Active=true
+	btn.ZIndex=4
+	btn.Parent=tabBar
+	tabButtons[name]=btn
+end
+
+local pageContainer=Instance.new("Frame")
+pageContainer.Size=UDim2.new(1,-12,1,-76)
+pageContainer.Position=UDim2.new(0,6,0,54)
+pageContainer.BackgroundTransparency=1
+pageContainer.Active=true
+pageContainer.ZIndex=2
+pageContainer.Parent=mainFrame
+
+for _,name in ipairs(TAB_NAMES) do
+	local page=Instance.new("Frame")
+	page.Size=UDim2.new(1,0,1,0)
+	page.Position=UDim2.new(0,0,0,0)
+	page.BackgroundTransparency=1
+	page.Active=true
+	page.Visible=false
+	page.ZIndex=2
+	page.Parent=pageContainer
+	tabPages[name]=page
+end
+
+local function switchTab(name:string)
+	for tName,btn in pairs(tabButtons) do
+		btn.TextColor3=(tName==name) and Color3.fromRGB(0,200,255) or Color3.fromRGB(200,200,210)
+	end
+	for pName,page in pairs(tabPages) do
+		page.Visible=(pName==name)
+	end
+end
+
+for name,btn in pairs(tabButtons) do
+	btn.MouseButton1Click:Connect(function() switchTab(name) end)
+end
+
+local function makeButton(parent:Instance,text:string,x:number,y:number,width:number,height:number,color:Color3):TextButton
+	local b=Instance.new("TextButton")
+	b.Size=UDim2.new(0,width,0,height)
+	b.Position=UDim2.new(0,x,0,y)
+	b.BackgroundColor3=color
+	b.BorderSizePixel=0
+	b.Text=text
+	b.TextColor3=Color3.new(1,1,1)
+	b.Font=Enum.Font.GothamBold
+	b.TextSize=FS
+	b.AutoButtonColor=true
+	b.Active=true
+	b.ZIndex=5
+	b.Parent=parent
+	local c=Instance.new("UICorner")
+	c.CornerRadius=UDim.new(0,5)
+	c.Parent=b
+	return b
+end
+
+local function makeSlider(parent:Instance,y:number,titleText:string,currentValue:number,compact:boolean?)
+	compact = compact or false
+	local title_h = compact and 11 or 14
+	local bar_offset = compact and 13 or 17
+	local bar_h = compact and 4 or 5
+	local knob_h = compact and 10 or 12
+	local val_w = compact and 40 or 50
+
+	local title=Instance.new("TextLabel")
+	title.Size=UDim2.new(0,120,0,title_h)
+	title.Position=UDim2.new(0,0,0,y)
+	title.BackgroundTransparency=1
+	title.Text=titleText
+	title.TextColor3=Color3.fromRGB(200,200,210)
+	title.Font=Enum.Font.Gotham
+	title.TextSize=FS_SMALL
+	title.TextXAlignment=Enum.TextXAlignment.Left
+	title.Active=false
+	title.ZIndex=5
+	title.Parent=parent
+	local valLabel=Instance.new("TextLabel")
+	valLabel.Size=UDim2.new(0,val_w,0,title_h)
+	valLabel.Position=UDim2.new(1,-val_w,0,y)
+	valLabel.BackgroundTransparency=1
+	valLabel.Text=tostring(currentValue)
+	valLabel.TextColor3=Color3.fromRGB(100,220,120)
+	valLabel.Font=Enum.Font.GothamBold
+	valLabel.TextSize=FS_SMALL
+	valLabel.TextXAlignment=Enum.TextXAlignment.Right
+	valLabel.Active=false
+	valLabel.ZIndex=5
+	valLabel.Parent=parent
+	local bar=Instance.new("Frame")
+	bar.Size=UDim2.new(1,0,0,bar_h)
+	bar.Position=UDim2.new(0,0,0,y+bar_offset)
+	bar.BackgroundColor3=Color3.fromRGB(60,60,68)
+	bar.BorderSizePixel=0
+	bar.Active=true
+	bar.ZIndex=5
+	bar.Parent=parent
+	local bc=Instance.new("UICorner")
+	bc.CornerRadius=UDim.new(1,0)
+	bc.Parent=bar
+	local fill=Instance.new("Frame")
+	fill.Size=UDim2.new(0,0,1,0)
+	fill.BackgroundColor3=Color3.fromRGB(0,180,120)
+	fill.BorderSizePixel=0
+	fill.Active=false
+	fill.ZIndex=6
+	fill.Parent=bar
+	local fc=Instance.new("UICorner")
+	fc.CornerRadius=UDim.new(1,0)
+	fc.Parent=fill
+	local knob=Instance.new("Frame")
+	knob.Size=UDim2.new(0,knob_h,0,knob_h)
+	knob.AnchorPoint=Vector2.new(0.5,0.5)
+	knob.BackgroundColor3=Color3.new(1,1,1)
+	knob.BorderSizePixel=0
+	knob.Active=false
+	knob.ZIndex=7
+	knob.Parent=bar
+	local kc=Instance.new("UICorner")
+	kc.CornerRadius=UDim.new(1,0)
+	kc.Parent=knob
+	return {title=title,valLabel=valLabel,bar=bar,fill=fill,knob=knob}
+end
+
+local SPEED_MIN=10
+local SPEED_MAX=1000
+local WALKSPEED_MIN=30
+local WALKSPEED_MAX=120
+local GRAB_RADIUS_MIN=5
+local GRAB_RADIUS_MAX=100
+local FORWARD_TP_DISTANCE=30
+local LAG_STRENGTH_MIN=1000
+local LAG_STRENGTH_MAX=150000
+local TP_WALK_SPEED_MIN=10
+local TP_WALK_SPEED_MAX=200
+
+-- Steal page
+local stealPage=tabPages["Steal"]
+local modeLabel=Instance.new("TextLabel")
+modeLabel.Size=UDim2.new(0,32,0,22)
+modeLabel.Position=UDim2.new(0,0,0,0)
+modeLabel.BackgroundTransparency=1
+modeLabel.Text="Mode:"
+modeLabel.TextColor3=Color3.fromRGB(200,200,210)
+modeLabel.Font=Enum.Font.GothamBold
+modeLabel.TextSize=FS_SMALL
+modeLabel.TextXAlignment=Enum.TextXAlignment.Left
+modeLabel.Active=false
+modeLabel.ZIndex=4
+modeLabel.Parent=stealPage
+
+local MODE_BTN_GAP=4
+local MODE_BTN_X0=34
+local MODE_BTN_W=math.floor((BW-MODE_BTN_X0-MODE_BTN_GAP)/2)
+local tweenBtn=makeButton(stealPage,"Tween",MODE_BTN_X0,0,MODE_BTN_W,22,BTN_ON_COLOR)
+tweenBtn.ZIndex=6
+local instantBtn=makeButton(stealPage,"Instant",MODE_BTN_X0+MODE_BTN_W+MODE_BTN_GAP,0,MODE_BTN_W,22,BTN_OFF_COLOR)
+instantBtn.ZIndex=6
+
+local autoReturnBtn=makeButton(stealPage,"Auto Return: OFF",0,28,BW,BH,BTN_OFF_COLOR)
+autoReturnBtn.ZIndex=5
+local bypassModeBtn=makeButton(stealPage,"Bypass Mode: OFF",0,28+BH+GAP,BW,BH,BTN_OFF_COLOR)
+bypassModeBtn.ZIndex=5
+
+local tweenSliderY=28+(BH+GAP)*2+8
+local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(SAVED_CONFIG.currentSpeed or 200),SAVED_CONFIG.currentSpeed or 200)
+
+-- Toggles page
+local togglePage=tabPages["Toggles"]
+local TOGGLE_TOP=2
+local TOGGLE_STEP=BH+GAP
+local togglesCount=5
+local noclipBtn=makeButton(togglePage,"Noclip: OFF",0,TOGGLE_TOP+TOGGLE_STEP*0,BW,BH,BTN_OFF_COLOR)
+local infiniteJumpBtn=makeButton(togglePage,"Inf Jump: OFF",0,TOGGLE_TOP+TOGGLE_STEP*1,BW,BH,BTN_OFF_COLOR)
+local noGravityBtn=makeButton(togglePage,"No Gravity: OFF",0,TOGGLE_TOP+TOGGLE_STEP*2,BW,BH,BTN_OFF_COLOR)
+local invisibleBtn=makeButton(togglePage,"Invisible: OFF",0,TOGGLE_TOP+TOGGLE_STEP*3,BW,BH,BTN_OFF_COLOR)
+local autoGrabBtn=makeButton(togglePage,"Auto Grab: OFF",0,TOGGLE_TOP+TOGGLE_STEP*4,BW,BH,BTN_OFF_COLOR)
+
+local afterTogglesY=TOGGLE_TOP+TOGGLE_STEP*togglesCount+8
+local wsSlider=makeSlider(togglePage,afterTogglesY,("WalkSpeed: %d"):format(SAVED_CONFIG.currentWalkSpeed or 30),SAVED_CONFIG.currentWalkSpeed or 30)
+local grabRadiusSliderY=afterTogglesY+SLIDER_BLOCK_H+SLIDER_GAP
+local grabRadiusSlider=makeSlider(togglePage,grabRadiusSliderY,("Grab Radius: %d"):format(SAVED_CONFIG.currentGrabRadius or 20),SAVED_CONFIG.currentGrabRadius or 20)
+local bottomButtonsY=grabRadiusSliderY+SLIDER_BLOCK_H+6
+local openGrabWindowBtn=makeButton(togglePage,"Open Grab Window",0,bottomButtonsY,BW,BH,BTN_OFF_COLOR)
+local resetConfigBtn=makeButton(togglePage,"Reset Config",0,bottomButtonsY+BH+GAP,BW,BH,BTN_OFF_COLOR)
+
+-- Perf page
+local perfPage=tabPages["Perf"]
+local PERF_TOP=2
+local PERF_STEP=BH+GAP
+local optimizerBtn=makeButton(perfPage,"Optimizer: OFF",0,PERF_TOP+PERF_STEP*0,BW,BH,BTN_OFF_COLOR)
+local unwalkBtn=makeButton(perfPage,"UnWalk: OFF",0,PERF_TOP+PERF_STEP*1,BW,BH,BTN_OFF_COLOR)
+local perfNote=Instance.new("TextLabel")
+perfNote.Size=UDim2.new(1,0,0,30)
+perfNote.Position=UDim2.new(0,0,0,PERF_TOP+PERF_STEP*2+6)
+perfNote.BackgroundTransparency=1
+perfNote.Text="Optimizer: 全体軽量化\nUnWalk: キャラ固定"
+perfNote.TextColor3=Color3.fromRGB(150,150,160)
+perfNote.Font=Enum.Font.Gotham
+perfNote.TextSize=FS_SMALL
+perfNote.TextWrapped=true
+perfNote.TextXAlignment=Enum.TextXAlignment.Left
+perfNote.TextYAlignment=Enum.TextYAlignment.Top
+perfNote.Active=false
+perfNote.ZIndex=5
+perfNote.Parent=perfPage
+
+-- Grab Window
+local grabWindow=Instance.new("Frame")
+grabWindow.Size=UDim2.new(0,230,0,320)
+grabWindow.Position=UDim2.new(0.5,-350,0.5,-160)
+grabWindow.BackgroundColor3=Color3.fromRGB(35,35,42)
+grabWindow.BorderSizePixel=0
+grabWindow.Active=true
+grabWindow.ClipsDescendants=true
+grabWindow.Visible=false
+grabWindow.ZIndex=20
+grabWindow.Parent=screenGui
+
+local grabWindowCorner=Instance.new("UICorner")
+grabWindowCorner.CornerRadius=UDim.new(0,8)
+grabWindowCorner.Parent=grabWindow
+
+local grabTitleBar=Instance.new("Frame")
+grabTitleBar.Name="GrabTitleBar"
+grabTitleBar.Size=UDim2.new(1,0,0,24)
+grabTitleBar.BackgroundColor3=Color3.fromRGB(150,90,200)
+grabTitleBar.BorderSizePixel=0
+grabTitleBar.Active=true
+grabTitleBar.ZIndex=21
+grabTitleBar.Parent=grabWindow
+
+local grabTitleCorner=Instance.new("UICorner")
+grabTitleCorner.CornerRadius=UDim.new(0,8)
+grabTitleCorner.Parent=grabTitleBar
+
+local grabTitleLabel=Instance.new("TextLabel")
+grabTitleLabel.Size=UDim2.new(1,-36,1,0)
+grabTitleLabel.Position=UDim2.new(0,8,0,0)
+grabTitleLabel.BackgroundTransparency=1
+grabTitleLabel.Text="Grab Settings"
+grabTitleLabel.TextColor3=Color3.new(1,1,1)
+grabTitleLabel.TextXAlignment=Enum.TextXAlignment.Left
+grabTitleLabel.Font=Enum.Font.GothamBold
+grabTitleLabel.TextSize=FS
+grabTitleLabel.Active=false
+grabTitleLabel.ZIndex=22
+grabTitleLabel.Parent=grabTitleBar
+
+local grabCloseBtn=Instance.new("TextButton")
+grabCloseBtn.Size=UDim2.new(0,20,0,20)
+grabCloseBtn.Position=UDim2.new(1,-24,0,2)
+grabCloseBtn.BackgroundColor3=Color3.fromRGB(200,60,60)
+grabCloseBtn.BorderSizePixel=0
+grabCloseBtn.Text="X"
+grabCloseBtn.TextColor3=Color3.new(1,1,1)
+grabCloseBtn.Font=Enum.Font.GothamBold
+grabCloseBtn.TextSize=11
+grabCloseBtn.Active=true
+grabCloseBtn.ZIndex=23
+grabCloseBtn.Parent=grabTitleBar
+
+local closeBtnCorner=Instance.new("UICorner")
+closeBtnCorner.CornerRadius=UDim.new(0,5)
+closeBtnCorner.Parent=grabCloseBtn
+
+grabCloseBtn.MouseButton1Click:Connect(function() grabWindow.Visible=false end)
+
+local grabModeTitle=Instance.new("TextLabel")
+grabModeTitle.Size=UDim2.new(0,210,0,16)
+grabModeTitle.Position=UDim2.new(0,6,0,30)
+grabModeTitle.BackgroundTransparency=1
+grabModeTitle.Text="Grab Mode:"
+grabModeTitle.TextColor3=Color3.fromRGB(200,200,210)
+grabModeTitle.Font=Enum.Font.GothamBold
+grabModeTitle.TextSize=FS
+grabModeTitle.TextXAlignment=Enum.TextXAlignment.Left
+grabModeTitle.Active=false
+grabModeTitle.ZIndex=22
+grabModeTitle.Parent=grabWindow
+
+local grabModeAllBtn=makeButton(grabWindow,"All",6,48,105,26,BTN_ON_COLOR)
+local grabModeTargetBtn=makeButton(grabWindow,"Target",117,48,105,26,BTN_OFF_COLOR)
+
+local targetDisplayLabel=Instance.new("TextLabel")
+targetDisplayLabel.Size=UDim2.new(1,-12,0,22)
+targetDisplayLabel.Position=UDim2.new(0,6,0,80)
+targetDisplayLabel.BackgroundColor3=Color3.fromRGB(45,45,52)
+targetDisplayLabel.BorderSizePixel=0
+targetDisplayLabel.Text="Target: (未選択)"
+targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
+targetDisplayLabel.Font=Enum.Font.GothamBold
+targetDisplayLabel.TextSize=FS
+targetDisplayLabel.Active=false
+targetDisplayLabel.ZIndex=22
+targetDisplayLabel.Parent=grabWindow
+
+local targetDisplayCorner=Instance.new("UICorner")
+targetDisplayCorner.CornerRadius=UDim.new(0,5)
+targetDisplayCorner.Parent=targetDisplayLabel
+
+local scanTargetsBtn=makeButton(grabWindow,"Scan",6,108,105,26,BTN_OFF_COLOR)
+local clearTargetBtn=makeButton(grabWindow,"Clear",117,108,105,26,BTN_OFF_COLOR)
+
+local targetListFrame=Instance.new("ScrollingFrame")
+targetListFrame.Size=UDim2.new(1,-12,1,-146)
+targetListFrame.Position=UDim2.new(0,6,0,142)
+targetListFrame.BackgroundColor3=Color3.fromRGB(45,45,52)
+targetListFrame.BorderSizePixel=0
+targetListFrame.ScrollBarThickness=5
+targetListFrame.ScrollBarImageColor3=Color3.fromRGB(0,180,120)
+targetListFrame.CanvasSize=UDim2.new(0,0,0,0)
+targetListFrame.Active=true
+targetListFrame.ZIndex=22
+targetListFrame.Parent=grabWindow
+
+local targetListCorner=Instance.new("UICorner")
+targetListCorner.CornerRadius=UDim.new(0,5)
+targetListCorner.Parent=targetListFrame
+
+local listLayout=Instance.new("UIListLayout")
+listLayout.SortOrder=Enum.SortOrder.LayoutOrder
+listLayout.Padding=UDim.new(0,3)
+listLayout.Parent=targetListFrame
+
+local listPadding=Instance.new("UIPadding")
+listPadding.PaddingLeft=UDim.new(0,4)
+listPadding.PaddingRight=UDim.new(0,4)
+listPadding.PaddingTop=UDim.new(0,4)
+listPadding.PaddingBottom=UDim.new(0,4)
+listPadding.Parent=targetListFrame
+
+targetListFrame.AutomaticCanvasSize=Enum.AutomaticSize.Y
+
+-- Movement Panel
+local MOVEMENT_BTN_W=130
+local MOVEMENT_BTN_H=28
+local MOVEMENT_PAD=6
+local MOVEMENT_TITLE_H=18
+local movementPanelH=MOVEMENT_TITLE_H+MOVEMENT_PAD*5+MOVEMENT_BTN_H*4
+local movementPanelW=MOVEMENT_BTN_W+MOVEMENT_PAD*2
+local MOVEMENT_DOWN_OFFSET=30
+
+local movementPanel=Instance.new("Frame")
+movementPanel.Name="MovementPanel"
+movementPanel.Size=UDim2.new(0,movementPanelW,0,movementPanelH)
+movementPanel.Position=UDim2.new(1,-movementPanelW-10,0.5,-movementPanelH/2+MOVEMENT_DOWN_OFFSET)
+movementPanel.BackgroundColor3=Color3.fromRGB(25,25,30)
+movementPanel.BackgroundTransparency=0.25
+movementPanel.BorderSizePixel=0
+movementPanel.Active=true
+movementPanel.ZIndex=50
+movementPanel.Parent=screenGui
+
+local movementCorner=Instance.new("UICorner")
+movementCorner.CornerRadius=UDim.new(0,8)
+movementCorner.Parent=movementPanel
+
+local movementStroke=Instance.new("UIStroke")
+movementStroke.Color=Color3.fromRGB(0,180,220)
+movementStroke.Thickness=1.5
+movementStroke.Transparency=0.3
+movementStroke.Parent=movementPanel
+
+local movementTitle=Instance.new("TextLabel")
+movementTitle.Size=UDim2.new(1,0,0,MOVEMENT_TITLE_H)
+movementTitle.Position=UDim2.new(0,0,0,0)
+movementTitle.BackgroundTransparency=1
+movementTitle.Text="Movement"
+movementTitle.TextColor3=Color3.fromRGB(0,200,255)
+movementTitle.Font=Enum.Font.GothamBold
+movementTitle.TextSize=FS_SMALL
+movementTitle.TextXAlignment=Enum.TextXAlignment.Center
+movementTitle.Active=false
+movementTitle.ZIndex=51
+movementTitle.Parent=movementPanel
+
+local movementBtnY0=MOVEMENT_TITLE_H+MOVEMENT_PAD
+local teleportBtn=makeButton(movementPanel,"Instant Steal",MOVEMENT_PAD,movementBtnY0,MOVEMENT_BTN_W,MOVEMENT_BTN_H,BTN_OFF_COLOR)
+teleportBtn.ZIndex=52
+teleportBtn.TextSize=FS_SMALL
+local forwardTPBtn=makeButton(movementPanel,"Forward TP",MOVEMENT_PAD,movementBtnY0+MOVEMENT_BTN_H+MOVEMENT_PAD,MOVEMENT_BTN_W,MOVEMENT_BTN_H,BTN_OFF_COLOR)
+forwardTPBtn.ZIndex=52
+forwardTPBtn.TextSize=FS_SMALL
+local instantResetBtn=makeButton(movementPanel,"Instant Reset",MOVEMENT_PAD,movementBtnY0+(MOVEMENT_BTN_H+MOVEMENT_PAD)*2,MOVEMENT_BTN_W,MOVEMENT_BTN_H,BTN_OFF_COLOR)
+instantResetBtn.ZIndex=52
+instantResetBtn.TextSize=FS_SMALL
+local autoStealAllBtn=makeButton(movementPanel,"Auto Steal All",MOVEMENT_PAD,movementBtnY0+(MOVEMENT_BTN_H+MOVEMENT_PAD)*3,MOVEMENT_BTN_W,MOVEMENT_BTN_H,BTN_OFF_COLOR)
+autoStealAllBtn.ZIndex=52
+autoStealAllBtn.TextSize=FS_SMALL
+
+-- Lagger Panel
+local LAGGER_SCALE = IS_MOBILE and 0.7 or 1.0
+local function ls(v) return math.max(1, math.floor(v * LAGGER_SCALE)) end
+
+local LAGGER_BTN_W = ls(188)
+local LAGGER_BTN_H = ls(26)
+local LAGGER_PAD = ls(6)
+local LAGGER_TITLE_H = ls(18)
+local LAGGER_GAP = ls(4)
+local LAGGER_SLIDER_H = IS_MOBILE and 22 or 30
+
+local laggerPanelW = LAGGER_BTN_W + LAGGER_PAD * 2
+local laggerBtnY0 = LAGGER_TITLE_H + LAGGER_PAD
+local lagStrengthSliderY = laggerBtnY0 + (LAGGER_BTN_H + LAGGER_GAP) * 2
+local lagAfterSliderY = lagStrengthSliderY + LAGGER_SLIDER_H
+local tpWalkSpeedSliderY = lagAfterSliderY + LAGGER_BTN_H + LAGGER_GAP
+local laggerPanelH = tpWalkSpeedSliderY + LAGGER_SLIDER_H + LAGGER_PAD
+
+local laggerPanel=Instance.new("Frame")
+laggerPanel.Name="LaggerPanel"
+laggerPanel.Size=UDim2.new(0,laggerPanelW,0,laggerPanelH)
+laggerPanel.Position=UDim2.new(1,-laggerPanelW-10,0.5,-movementPanelH/2+MOVEMENT_DOWN_OFFSET-laggerPanelH-8)
+laggerPanel.BackgroundColor3=Color3.fromRGB(25,25,30)
+laggerPanel.BackgroundTransparency=0.25
+laggerPanel.BorderSizePixel=0
+laggerPanel.Active=true
+laggerPanel.ZIndex=55
+laggerPanel.Parent=screenGui
+
+local laggerCorner=Instance.new("UICorner")
+laggerCorner.CornerRadius=UDim.new(0,8)
+laggerCorner.Parent=laggerPanel
+
+local laggerStroke=Instance.new("UIStroke")
+laggerStroke.Color=Color3.fromRGB(220,100,255)
+laggerStroke.Thickness=1.5
+laggerStroke.Transparency=0.3
+laggerStroke.Parent=laggerPanel
+
+local laggerTitle=Instance.new("TextLabel")
+laggerTitle.Size=UDim2.new(1,0,0,LAGGER_TITLE_H)
+laggerTitle.Position=UDim2.new(0,0,0,0)
+laggerTitle.BackgroundTransparency=1
+laggerTitle.Text="Lagger"
+laggerTitle.TextColor3=Color3.fromRGB(220,100,255)
+laggerTitle.Font=Enum.Font.GothamBold
+laggerTitle.TextSize=FS_SMALL
+laggerTitle.TextXAlignment=Enum.TextXAlignment.Center
+laggerTitle.Active=false
+laggerTitle.ZIndex=56
+laggerTitle.Parent=laggerPanel
+
+local lagSwitchBtn=makeButton(laggerPanel,"Lag: OFF",LAGGER_PAD,laggerBtnY0,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR)
+lagSwitchBtn.ZIndex=57
+lagSwitchBtn.TextSize=FS_SMALL
+
+local lagMethodBtn=makeButton(laggerPanel,"Method: Packet",LAGGER_PAD,laggerBtnY0+LAGGER_BTN_H+LAGGER_GAP,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR)
+lagMethodBtn.ZIndex=57
+lagMethodBtn.TextSize=FS_SMALL
+
+local lagStrengthSlider=makeSlider(laggerPanel,lagStrengthSliderY,("Power: %d"):format(SAVED_CONFIG.lagStrength or 16000),SAVED_CONFIG.lagStrength or 16000, IS_MOBILE)
+
+local semiTPWalkBtn=makeButton(laggerPanel,"Semi TP: OFF",LAGGER_PAD,lagAfterSliderY,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR)
+semiTPWalkBtn.ZIndex=57
+semiTPWalkBtn.TextSize=FS_SMALL
+
+local tpWalkSpeedSlider=makeSlider(laggerPanel,tpWalkSpeedSliderY,("TP Walk: %d"):format(SAVED_CONFIG.semiTPWalkSpeed or 50),SAVED_CONFIG.semiTPWalkSpeed or 50, IS_MOBILE)
+
+local statusLabel=Instance.new("TextLabel")
+statusLabel.Size=UDim2.new(1,-12,0,14)
+statusLabel.Position=UDim2.new(0,6,1,-18)
+statusLabel.BackgroundTransparency=1
+statusLabel.Text=""
+statusLabel.TextColor3=Color3.fromRGB(180,180,190)
+statusLabel.Font=Enum.Font.Gotham
+statusLabel.TextSize=FS_SMALL
+statusLabel.TextXAlignment=Enum.TextXAlignment.Left
+statusLabel.Active=false
+statusLabel.ZIndex=5
+statusLabel.Parent=mainFrame
+
+_G.MROX=_G.MROX or {}
+local M=_G.MROX
+M.Players=Players
+M.UserInputService=UserInputService
+M.RunService=RunService
+M.ReplicatedStorage=ReplicatedStorage
+M.Lighting=Lighting
+M.player=player
+M.playerGui=playerGui
+M.IS_MOBILE=IS_MOBILE
+M.IS_TABLET=IS_TABLET
+M.IS_PC=IS_PC
+M.DEVICE_TYPE=DEVICE_TYPE
+M.UI_WIDTH=UI_WIDTH
+M.UI_HEIGHT=UI_HEIGHT
+M.BW=BW
+M.BH=BH
+M.GAP=GAP
+M.FS=FS
+M.FS_SMALL=FS_SMALL
+M.SLIDER_BLOCK_H=SLIDER_BLOCK_H
+M.SLIDER_GAP=SLIDER_GAP
+M.BTN_OFF_COLOR=BTN_OFF_COLOR
+M.BTN_ON_COLOR=BTN_ON_COLOR
+M.HAS_FILESYSTEM=HAS_FILESYSTEM
+M.getConfigPath=getConfigPath
+M.DEFAULT_CONFIG=DEFAULT_CONFIG
+M.SAVED_CONFIG=SAVED_CONFIG
+M.screenGui=screenGui
+M.mainFrame=mainFrame
+M.titleBar=titleBar
+M.minimizedFrame=minimizedFrame
+M.mroxBtn=mroxBtn
+M.minimizeBtn=minimizeBtn
+M.grabWindow=grabWindow
+M.grabTitleBar=grabTitleBar
+M.grabCloseBtn=grabCloseBtn
+M.stealPage=stealPage
+M.togglePage=togglePage
+M.perfPage=perfPage
+M.tweenBtn=tweenBtn
+M.instantBtn=instantBtn
+M.teleportBtn=teleportBtn
+M.forwardTPBtn=forwardTPBtn
+M.instantResetBtn=instantResetBtn
+M.autoReturnBtn=autoReturnBtn
+M.bypassModeBtn=bypassModeBtn
+M.autoStealAllBtn=autoStealAllBtn
+M.noclipBtn=noclipBtn
+M.infiniteJumpBtn=infiniteJumpBtn
+M.noGravityBtn=noGravityBtn
+M.invisibleBtn=invisibleBtn
+M.autoGrabBtn=autoGrabBtn
+M.optimizerBtn=optimizerBtn
+M.unwalkBtn=unwalkBtn
+M.lagSwitchBtn=lagSwitchBtn
+M.lagMethodBtn=lagMethodBtn
+M.semiTPWalkBtn=semiTPWalkBtn
+M.openGrabWindowBtn=openGrabWindowBtn
+M.resetConfigBtn=resetConfigBtn
+M.grabModeAllBtn=grabModeAllBtn
+M.grabModeTargetBtn=grabModeTargetBtn
+M.scanTargetsBtn=scanTargetsBtn
+M.clearTargetBtn=clearTargetBtn
+M.tweenSlider=tweenSlider
+M.wsSlider=wsSlider
+M.grabRadiusSlider=grabRadiusSlider
+M.lagStrengthSlider=lagStrengthSlider
+M.tpWalkSpeedSlider=tpWalkSpeedSlider
+M.statusLabel=statusLabel
+M.targetDisplayLabel=targetDisplayLabel
+M.targetListFrame=targetListFrame
+M.movementPanel=movementPanel
+M.laggerPanel=laggerPanel
+M.switchTab=switchTab
+M.SPEED_MIN=SPEED_MIN
+M.SPEED_MAX=SPEED_MAX
+M.WALKSPEED_MIN=WALKSPEED_MIN
+M.WALKSPEED_MAX=WALKSPEED_MAX
+M.GRAB_RADIUS_MIN=GRAB_RADIUS_MIN
+M.GRAB_RADIUS_MAX=GRAB_RADIUS_MAX
+M.FORWARD_TP_DISTANCE=FORWARD_TP_DISTANCE
+M.LAG_STRENGTH_MIN=LAG_STRENGTH_MIN
+M.LAG_STRENGTH_MAX=LAG_STRENGTH_MAX
+M.TP_WALK_SPEED_MIN=TP_WALK_SPEED_MIN
+M.TP_WALK_SPEED_MAX=TP_WALK_SPEED_MAX
+end -- end PART 1
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- PART 2 : Main Features (P2)
+-- ═══════════════════════════════════════════════════════════════════════════
+do
+print("[Mrox P2] start")
+
+local M=_G.MROX or {}
+local Players=M.Players
+local UserInputService=M.UserInputService
+local RunService=M.RunService
+local ReplicatedStorage=M.ReplicatedStorage
+local Lighting=M.Lighting
+local player=M.player
+
+local UI={
+	screenGui=M.screenGui, mainFrame=M.mainFrame, titleBar=M.titleBar,
+	minimizedFrame=M.minimizedFrame, mroxBtn=M.mroxBtn, minimizeBtn=M.minimizeBtn,
+	grabWindow=M.grabWindow, grabTitleBar=M.grabTitleBar, grabCloseBtn=M.grabCloseBtn,
+	stealPage=M.stealPage, togglePage=M.togglePage, perfPage=M.perfPage,
+	tweenBtn=M.tweenBtn, instantBtn=M.instantBtn, teleportBtn=M.teleportBtn,
+	forwardTPBtn=M.forwardTPBtn, instantResetBtn=M.instantResetBtn, autoReturnBtn=M.autoReturnBtn,
+	bypassModeBtn=M.bypassModeBtn,
+	autoStealAllBtn=M.autoStealAllBtn,
+	noclipBtn=M.noclipBtn, infiniteJumpBtn=M.infiniteJumpBtn, noGravityBtn=M.noGravityBtn,
+	invisibleBtn=M.invisibleBtn, autoGrabBtn=M.autoGrabBtn, optimizerBtn=M.optimizerBtn,
+	unwalkBtn=M.unwalkBtn, openGrabWindowBtn=M.openGrabWindowBtn, resetConfigBtn=M.resetConfigBtn,
+	grabModeAllBtn=M.grabModeAllBtn, grabModeTargetBtn=M.grabModeTargetBtn,
+	scanTargetsBtn=M.scanTargetsBtn, clearTargetBtn=M.clearTargetBtn,
+	tweenSlider=M.tweenSlider, wsSlider=M.wsSlider, grabRadiusSlider=M.grabRadiusSlider,
+	statusLabel=M.statusLabel, targetDisplayLabel=M.targetDisplayLabel,
+	targetListFrame=M.targetListFrame, movementPanel=M.movementPanel,
+}
+
+local CFG=M.DEFAULT_CONFIG
+local SAVED=M.SAVED_CONFIG
+local BTN_OFF=M.BTN_OFF_COLOR
+local BTN_ON=M.BTN_ON_COLOR
+local HAS_FS=M.HAS_FILESYSTEM
+local SPEED_MIN=M.SPEED_MIN
+local SPEED_MAX=M.SPEED_MAX
+local WALKSPEED_MIN=M.WALKSPEED_MIN
+local WALKSPEED_MAX=M.WALKSPEED_MAX
+local GRAB_RADIUS_MIN=M.GRAB_RADIUS_MIN
+local GRAB_RADIUS_MAX=M.GRAB_RADIUS_MAX
+local FORWARD_TP_DISTANCE=M.FORWARD_TP_DISTANCE
+local FS=M.FS
+local FS_SMALL=M.FS_SMALL
+
+local playerJoinTimes = {}
+for _, p in ipairs(Players:GetPlayers()) do
+	playerJoinTimes[p] = -1e9
+end
+Players.PlayerAdded:Connect(function(p)
+	playerJoinTimes[p] = os.clock()
+end)
+Players.PlayerRemoving:Connect(function(p)
+	playerJoinTimes[p] = nil
+end)
+
+local S={
+	noclipEnabled=SAVED.noclipEnabled or false,
+	infiniteJumpEnabled=SAVED.infiniteJumpEnabled or false,
+	noGravityEnabled=SAVED.noGravityEnabled or false,
+	invisibleEnabled=SAVED.invisibleEnabled or false,
+	autoGrabEnabled=SAVED.autoGrabEnabled or false,
+	optimizerEnabled=SAVED.optimizerEnabled or false,
+	optimizerLevel=0,
+	unwalkEnabled=SAVED.unwalkEnabled or false,
+	autoReturnEnabled=SAVED.autoReturnEnabled or false,
+	bypassModeEnabled=SAVED.bypassModeEnabled or false,
+	_bypassGlitchLastTime=0,
+	autoStealAllEnabled=SAVED.autoStealAllEnabled or false,
+	autoStealAllActive=false,
+	autoStealAllCancelled=false,
+	bypassInProgress=false,
+	autoGrabStealActive=false,
+	autoGrabCurrentPrompt=nil,
+	autoGrabCurrentPart=nil,
+	autoGrabBeforeEnabled=nil,
+	autoGrabBeforePos=nil,
+	autoGrabStealStartTime=0,
+	currentMode=SAVED.currentMode or "Tween",
+	currentSpeed=SAVED.currentSpeed or 200,
+	currentWalkSpeed=SAVED.currentWalkSpeed or 30,
+	currentGrabRadius=SAVED.currentGrabRadius or 20,
+	grabMode=SAVED.grabMode or "All",
+	selectedTargetUid=SAVED.selectedTargetUid,
+	isTeleporting=false, lastTeleportTime=0, lastJumpTime=0,
+	lastAutoGrabCheck=0, lastStealTime=0, activeConn=nil,
+	spawnPosition=Vector3.zero, hasSpawnPos=false, spawnPosLocked=false,
+	detectedTargets={}, isMinimized=false,
+	noGravitySavedMaxHealth=nil, noGravitySavedWalkSpeed=nil,
+	noGravitySavedJumpPower=nil, noGravitySavedJumpHeight=nil,
+	noGravityHoldY=nil, noGravityJumpRequestConn=nil, noGravityJumpCooldown=0,
+	respawnTPPosition=nil, respawnTPLocked=false, didInitialRespawn=false,
+	unwalkSavedAnimateDisabled={}, unwalkSavedAnimatorEnabled={}, unwalkSavedTrackConn={},
+	optActive={texture=false,animation=false,effects=false,motion=false,everything=false},
+	optGen={texture=0,animation=0,effects=0,motion=0,everything=0},
+	optSaved={texture={},animation={},effects={},motion={},everything={}},
+	optParked={texture={},animation={},effects={},motion={},everything={}},
+	optAnimators={}, optAnimConn=nil, optDescConn=nil, optLightingConn=nil,
+	optTerrainColors=nil, optSavedQuality=nil,
+	invisibleDepth=15,
+	invisibleVirtualPos=nil,
+	invisibleVirtualVelY=0,
+	invisibleHeartbeatConn=nil,
+	invisibleJumpConn=nil,
+	invisibleGhostFolder=nil,
+	invisibleGhostParts={},
+	invisibleSavedPartProps={},
+	invisibleWasEnabledOnRespawn=false,
+	invisibleFaceYaw=0,
+	invisibleWalkTrack=nil,
+	invisibleIdleTrack=nil,
+	invisibleFallTrack=nil,
+	invisibleAnimState="idle",
+	invisibleAnimationsLoaded=false,
+	invisibleAnimateScript=nil,
+	invisibleAnimateScriptWasDisabled=nil,
+	invisibleSuspend=false,
+	invisibleSurfacePos=nil,
+	invisibleSavedWalkSpeed=nil,
+	invisibleSavedMaxHealth=nil,
+	surfaceForTool=false,
+	_wasSurfaceForTool=false,
+	toolHookConn=nil,
+	toolHookPlayerConn=nil,
+	walkSpeedConn=nil,
+	_firePromptFn=nil,
+	_firePromptChecked=false,
+	lastValidGroundY=nil,
+}
+
+local CONST={
+	SAFE_BOUNDS={min=Vector3.new(-100000,-5000,-100000),max=Vector3.new(100000,50000,100000)},
+	COOLDOWN=0.5, GROUND_OFFSET=3,
+	AVOID_CLEARANCE=4, AVOID_MAX_HEIGHT=200, AVOID_RAY_BACK=2,
+	GROUND_SNAP_STEPS=3, SPAWN_SAVE_DELAY=0.2,
+	JUMP_VELOCITY=50, JUMP_COOLDOWN=0.1,
+	AUTO_GRAB_INTERVAL=0.04, HOLD_DURATION=0.1, STEAL_COOLDOWN=0.1,
+	INSTANT_HOLD_TIME=SAVED.INSTANT_HOLD_TIME or 0.05,
+	AUTO_RETURN_DELAY=SAVED.AUTO_RETURN_DELAY or 0.1,
+	NO_GRAVITY_JUMP_VELOCITY=50, MIN_DRAG_THRESHOLD=6,
+	TELEPORT_STUCK_TIMEOUT=2.0,
+	INVISIBLE_DEPTH=15,
+	FALLBACK_HOLD_DURATION=0.35,
+	SURFACE_TRIGGER_HOLD=0.08,
+	SURFACE_REPLICATION_WAIT=0.25,
+	GROUND_SNAP_MAX_DIFF=5,
+	WALL_BUFFER=1.0,
+	WALL_FACING_DOT=-0.3,
+	VIRTUAL_MIN_Y=-200,
+	AUTO_STEAL_MAX_RADIUS=999999,
+	AUTO_STEAL_CYCLE_WAIT=0.15,
+	RECENT_PLAYER_THRESHOLD=35,
+	FUSING_TRANSPARENCY_MIN=0.1,
+	FUSING_TRANSPARENCY_MAX=0.95,
+	DETECTION_TIMEOUT=0.5,
+	BYPASS_GLITCH_OFFSET=Vector3.new(0, -9999, 0),
+	BYPASS_GLITCH_COOLDOWN=0.1,
+	TWEEN_ARC_ALTITUDE=250,
+	AUTO_GRAB_STEAL_TIMEOUT=1.5,
+}
+
+local F={}
+
+function F.getConfigPath():string
+	return ("MroxSABM_config_%d.json"):format(player.UserId)
+end
+
+function F.saveConfig(tbl)
+	if HAS_FS then
+		pcall(function()
+			local content
+			if typeof(encodeJSON)=="function" then
+				content=encodeJSON(tbl)
+			else
+				content="{\n"
+				for k,v in pairs(tbl) do
+					if type(v)=="string" then content..=('  "%s": "%s",\n'):format(tostring(k),tostring(v))
+					elseif type(v)=="number" then content..=('  "%s": %s,\n'):format(tostring(k),tostring(v))
+					elseif type(v)=="boolean" then content..=('  "%s": %s,\n'):format(tostring(k),tostring(v)) end
+				end
+				content..="}\n"
+			end
+			writefile(F.getConfigPath(),content)
+		end)
+	else
+		_G["MroxSABM_memoryConfig"]=tbl
+	end
+end
+
+function F.persistConfig()
+	SAVED.currentMode=S.currentMode
+	SAVED.currentSpeed=S.currentSpeed
+	SAVED.autoReturnEnabled=S.autoReturnEnabled
+	SAVED.bypassModeEnabled=S.bypassModeEnabled
+	SAVED.autoStealAllEnabled=S.autoStealAllEnabled
+	SAVED.noclipEnabled=S.noclipEnabled
+	SAVED.infiniteJumpEnabled=S.infiniteJumpEnabled
+	SAVED.noGravityEnabled=S.noGravityEnabled
+	SAVED.invisibleEnabled=S.invisibleEnabled
+	SAVED.autoGrabEnabled=S.autoGrabEnabled
+	SAVED.optimizerEnabled=S.optimizerEnabled
+	SAVED.unwalkEnabled=S.unwalkEnabled
+	SAVED.currentWalkSpeed=S.currentWalkSpeed
+	SAVED.currentGrabRadius=S.currentGrabRadius
+	SAVED.grabMode=S.grabMode
+	SAVED.selectedTargetUid=S.selectedTargetUid
+	SAVED.INSTANT_HOLD_TIME=CONST.INSTANT_HOLD_TIME
+	SAVED.AUTO_RETURN_DELAY=CONST.AUTO_RETURN_DELAY
+	F.saveConfig(SAVED)
+end
+
+function F.setStatus(text,color)
+	if UI.statusLabel then
+		UI.statusLabel.Text=text
+		UI.statusLabel.TextColor3=color or Color3.fromRGB(180,180,190)
+	end
+end
+
+function F.speedToFraction(s):number return math.clamp((s-SPEED_MIN)/(SPEED_MAX-SPEED_MIN),0,1) end
+function F.fractionToSpeed(f):number return math.floor(SPEED_MIN+f*(SPEED_MAX-SPEED_MIN)+0.5) end
+function F.updateTweenSliderUI(speed)
+	if not UI.tweenSlider then return end
+	local f=F.speedToFraction(speed)
+	UI.tweenSlider.fill.Size=UDim2.new(f,0,1,0)
+	UI.tweenSlider.knob.Position=UDim2.new(f,0,0.5,0)
+	UI.tweenSlider.title.Text=("Tween Speed: %d"):format(speed)
+	UI.tweenSlider.valLabel.Text=tostring(speed)
+end
+function F.wsToFraction(s):number return math.clamp((s-WALKSPEED_MIN)/(WALKSPEED_MAX-WALKSPEED_MIN),0,1) end
+function F.fractionToWs(f):number return math.floor(WALKSPEED_MIN+f*(WALKSPEED_MAX-WALKSPEED_MIN)+0.5) end
+function F.updateWsSliderUI(speed)
+	if not UI.wsSlider then return end
+	local f=F.wsToFraction(speed)
+	UI.wsSlider.fill.Size=UDim2.new(f,0,1,0)
+	UI.wsSlider.knob.Position=UDim2.new(f,0,0.5,0)
+	UI.wsSlider.title.Text=("WalkSpeed: %d"):format(speed)
+	UI.wsSlider.valLabel.Text=tostring(speed)
+end
+function F.radiusToFraction(r):number return math.clamp((r-GRAB_RADIUS_MIN)/(GRAB_RADIUS_MAX-GRAB_RADIUS_MIN),0,1) end
+function F.fractionToRadius(f):number return math.floor(GRAB_RADIUS_MIN+f*(GRAB_RADIUS_MAX-GRAB_RADIUS_MIN)+0.5) end
+function F.updateGrabRadiusUI(r)
+	if not UI.grabRadiusSlider then return end
+	local f=F.radiusToFraction(r)
+	UI.grabRadiusSlider.fill.Size=UDim2.new(f,0,1,0)
+	UI.grabRadiusSlider.knob.Position=UDim2.new(f,0,0.5,0)
+	UI.grabRadiusSlider.title.Text=("Grab Radius: %d"):format(r)
+	UI.grabRadiusSlider.valLabel.Text=tostring(r)
+end
+
+function F.updateModeButtons()
+	if not UI.tweenBtn or not UI.instantBtn then return end
+	if S.currentMode=="Tween" then
+		UI.tweenBtn.BackgroundColor3=BTN_ON; UI.instantBtn.BackgroundColor3=BTN_OFF
+	else
+		UI.tweenBtn.BackgroundColor3=BTN_OFF; UI.instantBtn.BackgroundColor3=BTN_ON
+	end
+end
+function F.updateGrabModeButtons()
+	if not UI.grabModeAllBtn or not UI.grabModeTargetBtn then return end
+	if S.grabMode=="All" then
+		UI.grabModeAllBtn.BackgroundColor3=BTN_ON; UI.grabModeTargetBtn.BackgroundColor3=BTN_OFF
+	else
+		UI.grabModeAllBtn.BackgroundColor3=BTN_OFF; UI.grabModeTargetBtn.BackgroundColor3=BTN_ON
+	end
+end
+function F.updateToggle(btn,label,enabled)
+	if not btn then return end
+	btn.Text=label..(enabled and ": ON" or ": OFF")
+	btn.BackgroundColor3=enabled and BTN_ON or BTN_OFF
+end
+function F.updateOptimizerButton()
+	if not UI.optimizerBtn then return end
+	local lv=S.optimizerLevel
+	local txt = lv==1 and "Optimizer: Lv1 (50%)" or (lv==2 and "Optimizer: Lv2 (99%)" or "Optimizer: OFF")
+	UI.optimizerBtn.Text=txt
+	UI.optimizerBtn.BackgroundColor3=(lv>0) and BTN_ON or BTN_OFF
+end
+function F.refreshToggles()
+	F.updateToggle(UI.noclipBtn,"Noclip",S.noclipEnabled)
+	F.updateToggle(UI.infiniteJumpBtn,"Inf Jump",S.infiniteJumpEnabled)
+	F.updateToggle(UI.noGravityBtn,"No Gravity",S.noGravityEnabled)
+	F.updateToggle(UI.invisibleBtn,"Invisible",S.invisibleEnabled)
+	F.updateToggle(UI.autoGrabBtn,"Auto Grab",S.autoGrabEnabled)
+	F.updateToggle(UI.unwalkBtn,"UnWalk",S.unwalkEnabled)
+	F.updateToggle(UI.autoReturnBtn,"Auto Return",S.autoReturnEnabled)
+	F.updateToggle(UI.bypassModeBtn,"Bypass Mode",S.bypassModeEnabled)
+	if UI.autoStealAllBtn then
+		local show = S.autoStealAllEnabled or S.autoStealAllActive
+		UI.autoStealAllBtn.Text = "Auto Steal All"..(show and ": ON" or ": OFF")
+		UI.autoStealAllBtn.BackgroundColor3 = show and BTN_ON or BTN_OFF
+	end
+	F.updateOptimizerButton()
+end
+
+function F.isPlayerRecentlyJoined(p)
+	if not p then return false end
+	local joinTime = playerJoinTimes[p]
+	if not joinTime then return false end
+	if joinTime < 0 then return false end
+	return (os.clock() - joinTime) < CONST.RECENT_PLAYER_THRESHOLD
+end
+
+function F.findPlotAncestor(inst)
+	local current = inst
+	while current and current ~= workspace do
+		if current:IsA("Model") and current:FindFirstChild("PlotSign", true) then
+			return current
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+function F.getPlotOwner(plot)
+	if not plot then return nil end
+	for _, attrName in ipairs({"UserId","OwnerUserId","Owner","PlayerId","PlayerName","OwnerName"}) do
+		local val = plot:GetAttribute(attrName)
+		if type(val)=="number" then
+			local p = Players:GetPlayerByUserId(val)
+			if p then return p end
+		elseif type(val)=="string" then
+			local p = Players:FindFirstChild(val)
+			if p and p:IsA("Player") then return p end
+		end
+	end
+	for _, p in ipairs(Players:GetPlayers()) do
+		if plot.Name:find(p.Name,1,true) then return p end
+		if p.DisplayName~="" and plot.Name:find(p.DisplayName,1,true) then return p end
+	end
+	for _, desc in ipairs(plot:GetDescendants()) do
+		if desc:IsA("TextLabel") and desc.Text~="" then
+			for _, p in ipairs(Players:GetPlayers()) do
+				if desc.Text:find(p.Name,1,true) then return p end
+				if p.DisplayName~="" and desc.Text:find(p.DisplayName,1,true) then return p end
+			end
+		end
+	end
+	return nil
+end
+
+function F.getBrainrotModel(prompt, part)
+	if not part then return nil end
+	local model = part:FindFirstAncestorOfClass("Model")
+	if model and model:FindFirstChild("PlotSign", true) then
+		return part
+	end
+	return model or part
+end
+
+function F.isBrainrotFusing(prompt, part)
+	if not part then return false end
+	local model = F.getBrainrotModel(prompt, part)
+	if not model then return false end
+	local fusingKeywords = {"in fuse","fusing","in machine"}
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("TextLabel") and desc.Text~="" then
+			local lower = desc.Text:lower()
+			for _, kw in ipairs(fusingKeywords) do
+				if lower:find(kw,1,true) then return true end
+			end
+		end
+		if desc:IsA("BillboardGui") then
+			for _, child in ipairs(desc:GetDescendants()) do
+				if child:IsA("TextLabel") and child.Text~="" then
+					local lower = child.Text:lower()
+					for _, kw in ipairs(fusingKeywords) do
+						if lower:find(kw,1,true) then return true end
+					end
+				end
+			end
+		end
+	end
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			local t = desc.Transparency
+			if t > CONST.FUSING_TRANSPARENCY_MIN and t < CONST.FUSING_TRANSPARENCY_MAX then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+function F.startWalkSpeedLoop()
+	if S.walkSpeedConn then S.walkSpeedConn:Disconnect(); S.walkSpeedConn=nil end
+	S.walkSpeedConn=RunService.Stepped:Connect(function()
+		local char=player.Character
+		if not char then return end
+		local humanoid=char:FindFirstChildOfClass("Humanoid")
+		if not humanoid then return end
+		if S.noGravityEnabled then return end
+		if humanoid.WalkSpeed~=S.currentWalkSpeed then
+			humanoid.WalkSpeed=S.currentWalkSpeed
+		end
+	end)
+end
+function F.applyWalkSpeedNow()
+	local char=player.Character
+	if not char then return end
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	if humanoid then humanoid.WalkSpeed=S.currentWalkSpeed end
+end
+
+function F.inputVec(input):Vector2
+	if input.UserInputType==Enum.UserInputType.Touch then
+		return Vector2.new(input.Position.X,input.Position.Y)
+	end
+	local ml=UserInputService:GetMouseLocation()
+	return Vector2.new(ml.X,ml.Y)
+end
+function F.isPressInput(input):boolean
+	return input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch
+end
+function F.isMoveInput(input):boolean
+	return input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch
+end
+
+function F.setupDrag(frame,handle,getTargetFrame)
+	if not handle or not getTargetFrame then return end
+	local dragging=false
+	local dragStart=Vector2.new()
+	local startAbsPos=Vector2.new()
+	handle.InputBegan:Connect(function(input)
+		if F.isPressInput(input) then
+			dragging=true
+			dragStart=F.inputVec(input)
+			local absPos=getTargetFrame().AbsolutePosition
+			startAbsPos=Vector2.new(absPos.X,absPos.Y)
+			getTargetFrame().Position=UDim2.new(0,absPos.X,0,absPos.Y)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging or not F.isMoveInput(input) then return end
+		local cur=F.inputVec(input)
+		local delta=cur-dragStart
+		local newX=startAbsPos.X+delta.X
+		local newY=startAbsPos.Y+delta.Y
+		local camera=workspace.CurrentCamera
+		local viewport=camera and camera.ViewportSize or Vector2.new(1920,1080)
+		local size=getTargetFrame().AbsoluteSize
+		newX=math.clamp(newX,0,math.max(0,viewport.X-size.X))
+		newY=math.clamp(newY,0,math.max(0,viewport.Y-size.Y))
+		getTargetFrame().Position=UDim2.new(0,newX,0,newY)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if F.isPressInput(input) then dragging=false end
+	end)
+end
+
+-- ===== Optimizer =====
+local WHITE=Color3.new(1,1,1)
+function F.optSet(f,inst,prop,val)
+	pcall(function()
+		local rec=S.optSaved[f][inst]
+		if not rec then rec={}; S.optSaved[f][inst]=rec end
+		if rec[prop]==nil then rec[prop]=inst[prop] end
+		inst[prop]=val
+	end)
+end
+function F.optPark(f,inst)
+	pcall(function()
+		if S.optParked[f][inst]==nil and inst.Parent then
+			S.optParked[f][inst]=inst.Parent
+			inst.Parent=nil
+		end
+	end)
+end
+function F.isGhostInstance(inst):boolean
+	if not S.invisibleGhostFolder then return false end
+	local ok,res=pcall(function()
+		return inst==S.invisibleGhostFolder or inst:IsDescendantOf(S.invisibleGhostFolder)
+	end)
+	return ok and res
+end
+function F.optIsPlayerCharacter(inst):boolean
+	if F.isGhostInstance(inst) then return true end
+	local ok,parent=pcall(function() return inst.Parent end)
+	if not ok or not parent then return false end
+	local am=parent:FindFirstAncestorOfClass("Model")
+	if not am then return false end
+	return Players:GetPlayerFromCharacter(am)~=nil
+end
+function F.optHandleTexture(i)
+	if i:IsA("Decal") then F.optSet("texture",i,"Transparency",1)
+	elseif i:IsA("SurfaceAppearance") then F.optPark("texture",i)
+	elseif i:IsA("MeshPart") then
+		F.optSet("texture",i,"TextureID","")
+		F.optSet("texture",i,"Material",Enum.Material.SmoothPlastic)
+	elseif i:IsA("SpecialMesh") then F.optSet("texture",i,"TextureId","")
+	elseif i:IsA("BasePart") and not i:IsA("Terrain") then
+		F.optSet("texture",i,"Material",Enum.Material.SmoothPlastic)
+	end
+end
+function F.optHandleAnimation(i) if i:IsA("Animator") then S.optAnimators[i]=true end end
+function F.optHandleEffects(i)
+	if i:IsA("ParticleEmitter") or i:IsA("Trail") or i:IsA("Beam") or i:IsA("Fire") or i:IsA("Smoke") or i:IsA("Sparkles") or i:IsA("Light") or i:IsA("Highlight") or i:IsA("PostEffect") or i:IsA("Clouds") then
+		F.optSet("effects",i,"Enabled",false)
+	elseif i:IsA("Atmosphere") then
+		F.optSet("effects",i,"Density",0)
+		F.optSet("effects",i,"Haze",0)
+		F.optSet("effects",i,"Glare",0)
+	elseif i:IsA("BasePart") and not i:IsA("Terrain") then
+		F.optSet("effects",i,"CastShadow",false)
+	end
+end
+function F.optHandleMotion(i)
+	if i:IsA("ParticleEmitter") then
+		F.optSet("motion",i,"Speed",NumberRange.new(0))
+		F.optSet("motion",i,"Acceleration",Vector3.zero)
+	elseif i:IsA("Beam") then F.optSet("motion",i,"TextureSpeed",0)
+	elseif i:IsA("Smoke") then F.optSet("motion",i,"RiseVelocity",0) end
+end
+function F.optHandleEverything(i)
+	if i:IsA("Sky") or i:IsA("Clothing") or i:IsA("ShirtGraphic") or i:IsA("CharacterMesh") then
+		F.optPark("everything",i)
+	elseif i:IsA("BasePart") and not i:IsA("Terrain") then
+		F.optSet("everything",i,"Color",WHITE)
+		F.optSet("everything",i,"Reflectance",0)
+		if i:IsA("PartOperation") then F.optSet("everything",i,"UsePartColor",true) end
+	end
+end
+function F.optActivateFeature(f)
+	if S.optActive[f] then return end
+	S.optActive[f]=true
+	S.optGen[f]+=1
+	local g=S.optGen[f]
+	if f=="texture" then F.optSet("texture",workspace.Terrain,"Decoration",false)
+	elseif f=="animation" then
+		local acc=0
+		if S.optAnimConn then S.optAnimConn:Disconnect() end
+		S.optAnimConn=RunService.Heartbeat:Connect(function(dt)
+			acc+=dt
+			if acc<0.1 then return end
+			acc=0
+			for a in S.optAnimators do
+				if a.Parent then
+					for _,t in a:GetPlayingAnimationTracks() do pcall(function() t:Stop(0) end) end
+				else S.optAnimators[a]=nil end
+			end
+		end)
+	elseif f=="effects" then
+		F.optSet("effects",Lighting,"GlobalShadows",false)
+		F.optSet("effects",workspace.Terrain,"WaterReflectance",0)
+		pcall(function()
+			local r=settings().Rendering
+			S.optSavedQuality=r.QualityLevel
+			r.QualityLevel=Enum.QualityLevel.Level01
+		end)
+	elseif f=="motion" then
+		F.optSet("motion",workspace.Terrain,"WaterWaveSize",0)
+		F.optSet("motion",workspace.Terrain,"WaterWaveSpeed",0)
+	elseif f=="everything" then
+		F.optSet("everything",Lighting,"Ambient",WHITE)
+		F.optSet("everything",Lighting,"OutdoorAmbient",WHITE)
+		F.optSet("everything",Lighting,"FogColor",WHITE)
+		F.optSet("everything",workspace.Terrain,"WaterColor",WHITE)
+		S.optTerrainColors={}
+		for _,m in Enum.Material:GetEnumItems() do
+			pcall(function()
+				S.optTerrainColors[m]=workspace.Terrain:GetMaterialColor(m)
+				workspace.Terrain:SetMaterialColor(m,WHITE)
+			end)
+		end
+	end
+	local handler
+	if f=="texture" then handler=F.optHandleTexture
+	elseif f=="animation" then handler=F.optHandleAnimation
+	elseif f=="effects" then handler=F.optHandleEffects
+	elseif f=="motion" then handler=F.optHandleMotion
+	elseif f=="everything" then handler=F.optHandleEverything end
+	if handler then
+		task.spawn(function()
+			local n=0
+			for _,root in {workspace,Lighting} do
+				for _,inst in root:GetDescendants() do
+					if not S.optActive[f] or S.optGen[f]~=g then return end
+					if F.isGhostInstance(inst) then
+					elseif (f=="animation" or f=="effects") and F.optIsPlayerCharacter(inst) then
+					else pcall(handler,inst) end
+					n+=1
+					if n%400==0 then task.wait() end
+				end
+			end
+		end)
+	end
+end
+function F.optDeactivateFeature(f)
+	if not S.optActive[f] then return end
+	S.optActive[f]=false
+	S.optGen[f]+=1
+	for inst,rec in S.optSaved[f] do
+		for prop,val in rec do pcall(function() inst[prop]=val end) end
+	end
+	S.optSaved[f]={}
+	for inst,parent in S.optParked[f] do pcall(function() inst.Parent=parent end) end
+	S.optParked[f]={}
+	if f=="animation" then
+		if S.optAnimConn then S.optAnimConn:Disconnect();S.optAnimConn=nil end
+		S.optAnimators={}
+		task.spawn(function()
+			pcall(function()
+				local char=player.Character
+				local a=char and char:FindFirstChild("Animate")
+				if a then a.Enabled=false; task.wait(); a.Enabled=true end
+			end)
+		end)
+	elseif f=="effects" then
+		pcall(function()
+			if S.optSavedQuality then settings().Rendering.QualityLevel=S.optSavedQuality end
+		end)
+		S.optSavedQuality=nil
+	elseif f=="everything" then
+		if S.optTerrainColors then
+			for m,c in S.optTerrainColors do
+				pcall(function() workspace.Terrain:SetMaterialColor(m,c) end)
+			end
+			S.optTerrainColors=nil
+		end
+	end
+end
+function F.applyOptimizerLevel(level)
+	local want={texture=false,animation=false,effects=false,motion=false,everything=false}
+	if level>=1 then want.texture=true end
+	if level>=2 then
+		want.animation=true; want.effects=true; want.motion=true; want.everything=true
+	end
+	for _,f in ipairs({"texture","animation","effects","motion","everything"}) do
+		if want[f] and not S.optActive[f] then F.optActivateFeature(f)
+		elseif not want[f] and S.optActive[f] then F.optDeactivateFeature(f) end
+	end
+end
+function F.optOnAdded(inst)
+	if F.isGhostInstance(inst) then return end
+	for _,f in ipairs({"texture","animation","effects","motion","everything"}) do
+		if S.optActive[f] then
+			pcall(function()
+				if (f=="animation" or f=="effects") and F.optIsPlayerCharacter(inst) then return end
+				if f=="texture" then F.optHandleTexture(inst)
+				elseif f=="animation" then F.optHandleAnimation(inst)
+				elseif f=="effects" then F.optHandleEffects(inst)
+				elseif f=="motion" then F.optHandleMotion(inst)
+				elseif f=="everything" then F.optHandleEverything(inst) end
+			end)
+		end
+	end
+end
+function F.setOptimizerLevel(level)
+	S.optimizerLevel=level
+	S.optimizerEnabled=(level>0)
+	if S.optDescConn then S.optDescConn:Disconnect();S.optDescConn=nil end
+	if S.optLightingConn then S.optLightingConn:Disconnect();S.optLightingConn=nil end
+	if level>0 then
+		F.applyOptimizerLevel(level)
+		S.optDescConn=workspace.DescendantAdded:Connect(F.optOnAdded)
+		S.optLightingConn=Lighting.DescendantAdded:Connect(F.optOnAdded)
+		F.setStatus(("Optimizer Lv%d ON"):format(level),Color3.fromRGB(100,200,100))
+	else
+		F.applyOptimizerLevel(0)
+		F.setStatus("Optimizer OFF",Color3.fromRGB(180,180,190))
+	end
+	F.updateOptimizerButton()
+	F.persistConfig()
+end
+function F.cycleOptimizer() F.setOptimizerLevel((S.optimizerLevel+1)%3) end
+
+function F.applyUnWalkNow()
+	local char=player.Character
+	if not char then return end
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	local animate=char:FindFirstChild("Animate")
+	if animate and animate:IsA("BaseScript") then
+		if S.unwalkSavedAnimateDisabled[animate]==nil then S.unwalkSavedAnimateDisabled[animate]=animate.Disabled end
+		animate.Disabled=true
+	end
+	local animator=humanoid:FindFirstChildOfClass("Animator")
+	if animator then
+		if S.unwalkSavedAnimatorEnabled[animator]==nil then S.unwalkSavedAnimatorEnabled[animator]=animator.Enabled end
+		animator.Enabled=false
+		pcall(function()
+			for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop() end
+		end)
+		if S.unwalkSavedTrackConn[animator]==nil then
+			S.unwalkSavedTrackConn[animator]=animator.AnimationPlayed:Connect(function(track)
+				if not S.unwalkEnabled then return end
+				pcall(function() track:Stop() end)
+			end)
+		end
+	end
+end
+function F.restoreUnWalkNow()
+	local char=player.Character
+	if not char then return end
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	local animate=char:FindFirstChild("Animate")
+	if animate and animate:IsA("BaseScript") and S.unwalkSavedAnimateDisabled[animate]~=nil then
+		animate.Disabled=S.unwalkSavedAnimateDisabled[animate]
+		S.unwalkSavedAnimateDisabled[animate]=nil
+	end
+	local animator=humanoid:FindFirstChildOfClass("Animator")
+	if animator then
+		if S.unwalkSavedTrackConn[animator] then
+			S.unwalkSavedTrackConn[animator]:Disconnect()
+			S.unwalkSavedTrackConn[animator]=nil
+		end
+		if S.unwalkSavedAnimatorEnabled[animator]~=nil then
+			animator.Enabled=S.unwalkSavedAnimatorEnabled[animator]
+			S.unwalkSavedAnimatorEnabled[animator]=nil
+		end
+	end
+end
+function F.setUnWalk(enabled)
+	S.unwalkEnabled=enabled
+	F.refreshToggles()
+	F.persistConfig()
+	if S.unwalkConn then S.unwalkConn:Disconnect();S.unwalkConn=nil end
+	if enabled then
+		F.applyUnWalkNow()
+		S.unwalkConn=RunService.Heartbeat:Connect(function()
+			if not S.unwalkEnabled then return end
+			local char=player.Character
+			if not char then return end
+			local humanoid=char:FindFirstChildOfClass("Humanoid")
+			if not humanoid then return end
+			local animate=char:FindFirstChild("Animate")
+			if animate and animate:IsA("BaseScript") and not animate.Disabled then
+				animate.Disabled=true
+				S.unwalkSavedAnimateDisabled[animate]=false
+			end
+			local animator=humanoid:FindFirstChildOfClass("Animator")
+			if animator then
+				if animator.Enabled then
+					animator.Enabled=false
+					if S.unwalkSavedAnimatorEnabled[animator]==nil then S.unwalkSavedAnimatorEnabled[animator]=true end
+				end
+				pcall(function()
+					for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop() end
+				end)
+			end
+		end)
+		F.setStatus("UnWalk ON (キャラ固定)",Color3.fromRGB(0,220,255))
+	else
+		F.restoreUnWalkNow()
+		F.setStatus("UnWalk OFF",Color3.fromRGB(180,180,190))
+	end
+end
+
+function F.isFinite(n):boolean return n==n and n~=math.huge and n~=-math.huge end
+function F.isValidPosition(pos):boolean
+	if not(F.isFinite(pos.X) and F.isFinite(pos.Y) and F.isFinite(pos.Z)) then return false end
+	return pos.X>=CONST.SAFE_BOUNDS.min.X and pos.X<=CONST.SAFE_BOUNDS.max.X
+		and pos.Y>=CONST.SAFE_BOUNDS.min.Y and pos.Y<=CONST.SAFE_BOUNDS.max.Y
+		and pos.Z>=CONST.SAFE_BOUNDS.min.Z and pos.Z<=CONST.SAFE_BOUNDS.max.Z
+end
+
+function F.makeRayParams():RaycastParams
+	local params=RaycastParams.new()
+	params.FilterType=Enum.RaycastFilterType.Exclude
+	local list={}
+	if S.invisibleGhostFolder then table.insert(list,S.invisibleGhostFolder) end
+	for _,plr in ipairs(Players:GetPlayers()) do
+		if plr.Character then table.insert(list,plr.Character) end
+	end
+	params.FilterDescendantsInstances=list
+	params.IgnoreWater=true
+	return params
+end
+
+function F.resolveTargetPosition(targetPos):Vector3
+	local params=F.makeRayParams()
+	local origin=Vector3.new(targetPos.X,targetPos.Y+1,targetPos.Z)
+	local result=workspace:Raycast(origin,Vector3.new(0,-51,0),params)
+	if result then
+		return Vector3.new(targetPos.X,result.Position.Y+CONST.GROUND_OFFSET,targetPos.Z)
+	end
+	return targetPos
+end
+
+function F.resolveVirtualGround(pos):number
+	local params=F.makeRayParams()
+	local origin=Vector3.new(pos.X,pos.Y,pos.Z)
+	local result=workspace:Raycast(origin,Vector3.new(0,-50,0),params)
+	if result and result.Normal.Y>0.5 then
+		local groundY=result.Position.Y+CONST.GROUND_OFFSET
+		if groundY <= pos.Y + CONST.GROUND_SNAP_MAX_DIFF then
+			S.lastValidGroundY = groundY
+			return groundY
+		end
+	end
+	if S.lastValidGroundY then return S.lastValidGroundY end
+	return pos.Y
+end
+
+function F.isBlocked(from,to):(boolean,RaycastResult?)
+	local params=F.makeRayParams()
+	local dir=to-from
+	if dir.Magnitude<0.01 then return false,nil end
+	local result=workspace:Raycast(from,dir,params)
+	return result~=nil,result
+end
+
+function F.buildPath(startPos,endPos):{Vector3}
+	local points={startPos}
+	local totalDist=(endPos-startPos).Magnitude
+	if totalDist<0.01 then table.insert(points,endPos); return points end
+	local step=math.max(5,math.min(20,totalDist/50))
+	local steps=math.max(1,math.ceil(totalDist/step))
+	local prevPos=startPos
+	for i=1,steps do
+		local t=i/steps
+		local samplePos=startPos:Lerp(endPos,t)
+		local blocked,hit=F.isBlocked(prevPos,samplePos)
+		local skip=false
+		if blocked and hit then
+			local hitPos=hit.Position
+			if hit.Normal.Y<-0.5 then
+				prevPos=samplePos
+				skip=true
+			end
+			if not skip then
+				local params=F.makeRayParams()
+				local clearance=CONST.AVOID_CLEARANCE
+				local testHeight=clearance
+				local upHit=workspace:Raycast(hitPos+Vector3.new(0,1,0),Vector3.new(0,CONST.AVOID_MAX_HEIGHT,0),params)
+				if upHit then testHeight=(upHit.Position.Y-hitPos.Y)+clearance end
+				testHeight=math.clamp(testHeight,clearance,CONST.AVOID_MAX_HEIGHT)
+				local approach=(prevPos-samplePos).Unit*CONST.AVOID_RAY_BACK
+				local beforeHit=Vector3.new(hitPos.X,hitPos.Y,hitPos.Z)+approach
+				local overTop=beforeHit+Vector3.new(0,testHeight,0)
+				local pastTop=Vector3.new(samplePos.X,overTop.Y,samplePos.Z)
+				table.insert(points,Vector3.new(beforeHit.X,prevPos.Y,beforeHit.Z))
+				table.insert(points,overTop)
+				table.insert(points,pastTop)
+				prevPos=pastTop
+			end
+		else
+			prevPos=samplePos
+		end
+	end
+	table.insert(points,endPos)
+	return points
+end
+
+function F.disableDangerStates(h)
+	pcall(function()
+		h:SetStateEnabled(Enum.HumanoidStateType.FallingDown,false)
+		h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,false)
+		h:SetStateEnabled(Enum.HumanoidStateType.PlatformStanding,false)
+		h:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics,false)
+	end)
+end
+function F.restoreStates(h)
+	pcall(function()
+		h:SetStateEnabled(Enum.HumanoidStateType.FallingDown,true)
+		h:SetStateEnabled(Enum.HumanoidStateType.Ragdoll,true)
+		h:SetStateEnabled(Enum.HumanoidStateType.PlatformStanding,true)
+		h:SetStateEnabled(Enum.HumanoidStateType.StrafingNoPhysics,true)
+	end)
+end
+
+function F.setNoclip(enabled)
+	S.noclipEnabled=enabled
+	F.refreshToggles()
+	F.persistConfig()
+	if S.noclipConn then S.noclipConn:Disconnect();S.noclipConn=nil end
+	if enabled then
+		S.noclipConn=RunService.Stepped:Connect(function()
+			local char=player.Character
+			if not char then return end
+			for _,part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then part.CanCollide=false end
+			end
+		end)
+	else
+		local char=player.Character
+		if char then
+			for _,part in ipairs(char:GetDescendants()) do
+				if part:IsA("BasePart") then part.CanCollide=true end
+			end
+		end
+	end
+end
+
+function F.doInfiniteJumpVelocity()
+	if not S.infiniteJumpEnabled then return end
+	pcall(function()
+		local now=os.clock()
+		if now-S.lastJumpTime<CONST.JUMP_COOLDOWN then return end
+		S.lastJumpTime=now
+		local char=player.Character
+		if not char then return end
+		local humanoid=char:FindFirstChildOfClass("Humanoid")
+		local root=char:FindFirstChild("HumanoidRootPart")
+		if not humanoid or not root then return end
+		if humanoid.Health<=0 then return end
+		if humanoid.FloorMaterial~=Enum.Material.Air then return end
+		local vel=root.AssemblyLinearVelocity
+		root.AssemblyLinearVelocity=Vector3.new(vel.X,CONST.JUMP_VELOCITY,vel.Z)
+		F.disableDangerStates(humanoid)
+	end)
+end
+function F.setInfiniteJump(enabled)
+	S.infiniteJumpEnabled=enabled
+	if S.infiniteJumpConn then S.infiniteJumpConn:Disconnect();S.infiniteJumpConn=nil end
+	if S.infiniteJumpLoopConn then S.infiniteJumpLoopConn:Disconnect();S.infiniteJumpLoopConn=nil end
+	F.refreshToggles()
+	F.persistConfig()
+	if enabled then
+		S.infiniteJumpConn=UserInputService.JumpRequest:Connect(function()
+			if not S.infiniteJumpEnabled then return end
+			F.doInfiniteJumpVelocity()
+		end)
+		S.infiniteJumpLoopConn=RunService.Heartbeat:Connect(function()
+			if not S.infiniteJumpEnabled then return end
+			if not UserInputService:IsKeyDown(Enum.KeyCode.Space) then return end
+			F.doInfiniteJumpVelocity()
+		end)
+	end
+end
+
+function F.setNoGravity(enabled)
+	S.noGravityEnabled=enabled
+	F.refreshToggles()
+	F.persistConfig()
+	if S.noGravityConn then S.noGravityConn:Disconnect();S.noGravityConn=nil end
+	if S.noGravityJumpRequestConn then S.noGravityJumpRequestConn:Disconnect();S.noGravityJumpRequestConn=nil end
+	if enabled then
+		local char=player.Character
+		if not char then
+			F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100))
+			S.noGravityEnabled=false; F.refreshToggles(); return
+		end
+		local root=char:FindFirstChild("HumanoidRootPart")
+		local humanoid=char:FindFirstChildOfClass("Humanoid")
+		if not root or not humanoid then
+			F.setStatus("No Gravity 開始不可",Color3.fromRGB(255,100,100))
+			S.noGravityEnabled=false; F.refreshToggles(); return
+		end
+		S.noGravitySavedMaxHealth=humanoid.MaxHealth
+		S.noGravitySavedWalkSpeed=humanoid.WalkSpeed
+		S.noGravitySavedJumpPower=humanoid.JumpPower
+		S.noGravitySavedJumpHeight=humanoid.JumpHeight
+		humanoid.MaxHealth=1e9
+		humanoid.Health=humanoid.MaxHealth
+		F.disableDangerStates(humanoid)
+		S.noGravityHoldY=root.Position.Y
+		S.noGravityJumpRequestConn=UserInputService.JumpRequest:Connect(function()
+			if not S.noGravityEnabled then return end
+			local now=os.clock()
+			if now-S.noGravityJumpCooldown<0.15 then return end
+			S.noGravityJumpCooldown=now
+			local c=player.Character
+			if not c then return end
+			local r=c:FindFirstChild("HumanoidRootPart")
+			if not r then return end
+			local vel=r.AssemblyLinearVelocity
+			r.AssemblyLinearVelocity=Vector3.new(vel.X,CONST.NO_GRAVITY_JUMP_VELOCITY,vel.Z)
+			S.noGravityHoldY=r.Position.Y+4
+		end)
+		S.noGravityConn=RunService.Stepped:Connect(function()
+			if not S.noGravityEnabled then return end
+			local c=player.Character
+			if not c then return end
+			local r=c:FindFirstChild("HumanoidRootPart")
+			local h=c:FindFirstChildOfClass("Humanoid")
+			if not r or not h then return end
+			local vel=r.AssemblyLinearVelocity
+			if vel.Y<=0.1 then r.AssemblyLinearVelocity=Vector3.new(vel.X,0,vel.Z) end
+			F.disableDangerStates(h)
+			if h.Health<h.MaxHealth then h.Health=h.MaxHealth end
+		end)
+		F.setStatus("No Gravity ON (高度維持・ジャンプ可)",Color3.fromRGB(0,140,220))
+	else
+		local char=player.Character
+		if char then
+			local humanoid=char:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				if S.noGravitySavedMaxHealth then
+					humanoid.MaxHealth=S.noGravitySavedMaxHealth
+					if humanoid.Health>humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
+				end
+				if S.noGravitySavedWalkSpeed then humanoid.WalkSpeed=S.noGravitySavedWalkSpeed end
+				if S.noGravitySavedJumpPower then humanoid.JumpPower=S.noGravitySavedJumpPower end
+				if S.noGravitySavedJumpHeight then humanoid.JumpHeight=S.noGravitySavedJumpHeight end
+				F.restoreStates(humanoid)
+			end
+		end
+		S.noGravitySavedMaxHealth=nil
+		S.noGravitySavedWalkSpeed=nil
+		S.noGravitySavedJumpPower=nil
+		S.noGravitySavedJumpHeight=nil
+		S.noGravityHoldY=nil
+		F.setStatus("No Gravity OFF",Color3.fromRGB(180,180,190))
+	end
+end
+
+-- ===== Invisible =====
+function F.destroyGhost()
+	if S.invisibleGhostFolder then
+		pcall(function() S.invisibleGhostFolder:Destroy() end)
+		S.invisibleGhostFolder=nil
+	end
+	S.invisibleGhostParts={}
+end
+
+function F.createGhost()
+	F.destroyGhost()
+	local char=player.Character
+	if not char then return end
+	local folder=Instance.new("Folder")
+	folder.Name="MroxGhostFolder_"..player.Name
+	folder.Parent=workspace
+	S.invisibleGhostFolder=folder
+	S.invisibleGhostParts={}
+	S.invisibleSavedPartProps={}
+
+	local seen={}
+	local function cloneOne(realPart)
+		if seen[realPart] then return end
+		if not realPart:IsA("BasePart") then return end
+		seen[realPart]=true
+		local ghost=realPart:Clone()
+		ghost.Name=realPart.Name
+		ghost.Anchored=true
+		ghost.CanCollide=false
+		ghost.CanTouch=false
+		ghost.CanQuery=false
+		ghost.Massless=true
+		ghost.LocalTransparencyModifier=0
+		ghost.Transparency=realPart.Transparency
+		for _,d in ipairs(ghost:GetDescendants()) do
+			if d:IsA("BaseScript") or d:IsA("LocalScript") or d:IsA("ModuleScript") or d:IsA("JointInstance") or d:IsA("Constraint") or d:IsA("ParticleEmitter") or d:IsA("Trail") then
+				d:Destroy()
+			end
+		end
+		ghost.Parent=folder
+		S.invisibleGhostParts[realPart]=ghost
+	end
+
+	for _,desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			local parent=desc.Parent
+			if not (parent and parent:IsA("BasePart")) then cloneOne(desc) end
+		end
+	end
+	if next(S.invisibleGhostParts)==nil then
+		for _,desc in ipairs(char:GetDescendants()) do
+			if desc:IsA("BasePart") then cloneOne(desc) end
+		end
+	end
+end
+
+function F.hideRealCharacterLocally(char)
+	for _,desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			if S.invisibleSavedPartProps[desc]==nil then
+				S.invisibleSavedPartProps[desc]={ltm=desc.LocalTransparencyModifier,canCollide=desc.CanCollide}
+			end
+			desc.LocalTransparencyModifier=1
+			desc.CanCollide=false
+		elseif desc:IsA("Decal") or desc:IsA("Texture") then
+			if S.invisibleSavedPartProps[desc]==nil then
+				S.invisibleSavedPartProps[desc]={transparency=desc.Transparency}
+			end
+			desc.Transparency=1
+		end
+	end
+end
+
+function F.restoreRealCharacter(char)
+	for inst,props in pairs(S.invisibleSavedPartProps) do
+		if inst and inst.Parent then
+			pcall(function()
+				if inst:IsA("BasePart") then
+					inst.LocalTransparencyModifier=props.ltm or 0
+					inst.CanCollide=props.canCollide~=false
+				elseif inst:IsA("Decal") or inst:IsA("Texture") then
+					inst.Transparency=props.transparency or 0
+				end
+			end)
+		end
+	end
+	S.invisibleSavedPartProps={}
+end
+
+function F.setGhostVisible(visible)
+	if not S.invisibleGhostFolder then return end
+	if visible then
+		if not S.invisibleGhostFolder.Parent then
+			S.invisibleGhostFolder.Parent=workspace
+		end
+	else
+		if S.invisibleGhostFolder.Parent then
+			S.invisibleGhostFolder.Parent=nil
+		end
+	end
+end
+
+function F.setCharacterSurfaceVisible(char, visible)
+	if not char then return end
+	for _,desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			local props=S.invisibleSavedPartProps[desc] or {}
+			if visible then
+				desc.LocalTransparencyModifier = props.ltm or 0
+				desc.CanCollide = props.canCollide ~= false
+			else
+				desc.LocalTransparencyModifier = 1
+				desc.CanCollide = false
+			end
+		end
+	end
+end
+
+function F.findAnimation(animate, ...)
+	for _, name in ipairs({...}) do
+		local folder=animate:FindFirstChild(name)
+		if folder then
+			local anim=folder:FindFirstChildWhichIsA("Animation")
+			if anim then return anim end
+		end
+	end
+	return nil
+end
+
+function F.loadInvisibleAnimations(char)
+	F.unloadInvisibleAnimations()
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	local animator=humanoid:FindFirstChildOfClass("Animator")
+	if not animator then return end
+	local animate=char:FindFirstChild("Animate")
+	if not animate then return end
+
+	pcall(function()
+		for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop(0) end
+	end)
+
+	if animate:IsA("BaseScript") then
+		pcall(function()
+			S.invisibleAnimateScript=animate
+			S.invisibleAnimateScriptWasDisabled=animate.Disabled
+			animate.Disabled=true
+		end)
+	end
+
+	local walkAnim=F.findAnimation(animate,"walk","run")
+	local idleAnim=F.findAnimation(animate,"idle")
+	local fallAnim=F.findAnimation(animate,"fall","jump")
+
+	if walkAnim then
+		local ok,track=pcall(function() return animator:LoadAnimation(walkAnim) end)
+		if ok and track then
+			track.Priority=Enum.AnimationPriority.Movement
+			track.Looped=true
+			S.invisibleWalkTrack=track
+		end
+	end
+	if idleAnim then
+		local ok,track=pcall(function() return animator:LoadAnimation(idleAnim) end)
+		if ok and track then
+			track.Priority=Enum.AnimationPriority.Idle
+			track.Looped=true
+			S.invisibleIdleTrack=track
+		end
+	end
+	if fallAnim then
+		local ok,track=pcall(function() return animator:LoadAnimation(fallAnim) end)
+		if ok and track then
+			track.Priority=Enum.AnimationPriority.Movement
+			track.Looped=true
+			S.invisibleFallTrack=track
+		end
+	end
+	S.invisibleAnimationsLoaded=true
+	S.invisibleAnimState="idle"
+end
+
+function F.unloadInvisibleAnimations()
+	if S.invisibleWalkTrack then
+		pcall(function() S.invisibleWalkTrack:Stop(0); S.invisibleWalkTrack:Destroy() end)
+		S.invisibleWalkTrack=nil
+	end
+	if S.invisibleIdleTrack then
+		pcall(function() S.invisibleIdleTrack:Stop(0); S.invisibleIdleTrack:Destroy() end)
+		S.invisibleIdleTrack=nil
+	end
+	if S.invisibleFallTrack then
+		pcall(function() S.invisibleFallTrack:Stop(0); S.invisibleFallTrack:Destroy() end)
+		S.invisibleFallTrack=nil
+	end
+	if S.invisibleAnimateScript then
+		pcall(function() S.invisibleAnimateScript.Disabled=S.invisibleAnimateScriptWasDisabled or false end)
+		S.invisibleAnimateScript=nil
+		S.invisibleAnimateScriptWasDisabled=nil
+	end
+	S.invisibleAnimationsLoaded=false
+	S.invisibleAnimState="idle"
+end
+
+function F.updateInvisibleAnimations(isMoving, isInAir)
+	if not S.invisibleAnimationsLoaded then return end
+	local newState = isInAir and "air" or (isMoving and "walk" or "idle")
+	if newState==S.invisibleAnimState then return end
+	if S.invisibleAnimState=="walk" and S.invisibleWalkTrack then
+		pcall(function() S.invisibleWalkTrack:Stop(0.1) end)
+	elseif S.invisibleAnimState=="idle" and S.invisibleIdleTrack then
+		pcall(function() S.invisibleIdleTrack:Stop(0.1) end)
+	elseif S.invisibleAnimState=="air" and S.invisibleFallTrack then
+		pcall(function() S.invisibleFallTrack:Stop(0.1) end)
+	end
+	S.invisibleAnimState=newState
+	if newState=="air" and S.invisibleFallTrack then
+		pcall(function() S.invisibleFallTrack:Play(0.1) end)
+	elseif newState=="walk" and S.invisibleWalkTrack then
+		pcall(function() S.invisibleWalkTrack:Play(0.1) end)
+	elseif newState=="idle" and S.invisibleIdleTrack then
+		pcall(function() S.invisibleIdleTrack:Play(0.1) end)
+	end
+end
+
+function F.updateGhostFromReal()
+	if not S.invisibleGhostFolder or not S.invisibleGhostFolder.Parent then return end
+	local virtualPos=S.invisibleVirtualPos
+	if not virtualPos then return end
+	local char=player.Character
+	if not char then return end
+	local root=char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local yaw=S.invisibleFaceYaw or 0
+	local uprightRoot=CFrame.new(virtualPos) * CFrame.Angles(0, yaw, 0)
+	local rootCF=root.CFrame
+	for realPart,ghostPart in pairs(S.invisibleGhostParts) do
+		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
+			local offset=rootCF:ToObjectSpace(realPart.CFrame)
+			ghostPart.CFrame=uprightRoot * offset
+		end
+	end
+end
+
+function F.updateInvisibleMovement(humanoid, dt)
+	local moveDir=humanoid.MoveDirection
+	local walkSpeed=S.currentWalkSpeed
+	local isMoving = false
+	if moveDir.Magnitude>0 then
+		local horiz=Vector3.new(moveDir.X,0,moveDir.Z)
+		if horiz.Magnitude>0.01 then
+			isMoving = true
+			horiz=horiz.Unit
+			local moveDist=walkSpeed*dt
+			local params=F.makeRayParams()
+			local hit=workspace:Raycast(S.invisibleVirtualPos, horiz*(moveDist+CONST.WALL_BUFFER), params)
+			local blocked = false
+			if hit and hit.Instance and hit.Instance:IsA("BasePart") and hit.Instance.CanCollide then
+				if hit.Normal:Dot(horiz) < CONST.WALL_FACING_DOT then
+					blocked = true
+				end
+			end
+			if blocked then
+				local allowed = math.max(0, hit.Distance - CONST.WALL_BUFFER)
+				if allowed > 0.01 then
+					S.invisibleVirtualPos = S.invisibleVirtualPos + horiz*math.min(moveDist, allowed)
+				end
+			else
+				S.invisibleVirtualPos = S.invisibleVirtualPos + horiz*moveDist
+			end
+			S.invisibleFaceYaw = math.atan2(-horiz.X, -horiz.Z)
+		end
+	end
+	S.invisibleVirtualVelY = S.invisibleVirtualVelY - 196.2*dt
+	S.invisibleVirtualPos = S.invisibleVirtualPos + Vector3.new(0, S.invisibleVirtualVelY*dt, 0)
+	local groundY = F.resolveVirtualGround(S.invisibleVirtualPos)
+	if S.invisibleVirtualPos.Y <= groundY then
+		S.invisibleVirtualPos = Vector3.new(S.invisibleVirtualPos.X, groundY, S.invisibleVirtualPos.Z)
+		S.invisibleVirtualVelY = 0
+	end
+	if S.invisibleVirtualPos.Y < CONST.VIRTUAL_MIN_Y then
+		S.invisibleVirtualPos = Vector3.new(S.invisibleVirtualPos.X, CONST.VIRTUAL_MIN_Y, S.invisibleVirtualPos.Z)
+		S.invisibleVirtualVelY = 0
+	end
+	return isMoving
+end
+
+function F.startInvisibleLoop()
+	if S.invisibleHeartbeatConn then S.invisibleHeartbeatConn:Disconnect() end
+	S.invisibleHeartbeatConn=RunService.Heartbeat:Connect(function(dt)
+		if not S.invisibleEnabled then return end
+		local char=player.Character
+		if not char then return end
+		local humanoid=char:FindFirstChildOfClass("Humanoid")
+		local root=char:FindFirstChild("HumanoidRootPart")
+		if not humanoid or not root then return end
+
+		if S.invisibleSuspend then
+			if S.invisibleSurfacePos then
+				root.CFrame=CFrame.new(S.invisibleSurfacePos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
+				root.AssemblyLinearVelocity=Vector3.zero
+				root.AssemblyAngularVelocity=Vector3.zero
+				humanoid.CameraOffset=Vector3.zero
+				F.disableDangerStates(humanoid)
+				if humanoid.Health<humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
+			end
+			return
+		end
+
+		if S.isTeleporting then return end
+		if S.bypassInProgress then return end
+
+		if not S.invisibleVirtualPos then
+			S.invisibleVirtualPos=root.Position+Vector3.new(0,S.invisibleDepth,0)
+			S.invisibleVirtualVelY=0
+		end
+
+		local isMoving = F.updateInvisibleMovement(humanoid, dt)
+
+		if S.surfaceForTool then
+			root.CFrame = CFrame.new(S.invisibleVirtualPos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			humanoid.CameraOffset = Vector3.zero
+			if not S._wasSurfaceForTool then
+				F.setCharacterSurfaceVisible(char, true)
+				F.setGhostVisible(false)
+				S._wasSurfaceForTool = true
+			end
+			F.disableDangerStates(humanoid)
+			if humanoid.Health<humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
+			F.updateInvisibleAnimations(isMoving, S.invisibleVirtualVelY~=0)
+			return
+		else
+			if S._wasSurfaceForTool then
+				F.setCharacterSurfaceVisible(char, false)
+				F.setGhostVisible(true)
+				S._wasSurfaceForTool = false
+			end
+		end
+
+		local realPos = S.invisibleVirtualPos - Vector3.new(0, S.invisibleDepth, 0)
+		root.CFrame = CFrame.new(realPos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		humanoid.CameraOffset = Vector3.new(0, S.invisibleDepth, 0)
+		F.disableDangerStates(humanoid)
+		if humanoid.Health<humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
+		if humanoid.WalkSpeed ~= S.currentWalkSpeed then
+			humanoid.WalkSpeed = S.currentWalkSpeed
+		end
+		F.updateGhostFromReal()
+		F.updateInvisibleAnimations(isMoving, S.invisibleVirtualVelY~=0)
+	end)
+end
+
+function F.setInvisible(enabled)
+	S.invisibleEnabled=enabled
+	F.refreshToggles()
+	F.persistConfig()
+
+	if S.invisibleHeartbeatConn then S.invisibleHeartbeatConn:Disconnect(); S.invisibleHeartbeatConn=nil end
+	if S.invisibleJumpConn then S.invisibleJumpConn:Disconnect(); S.invisibleJumpConn=nil end
+
+	local char=player.Character
+	local root=char and char:FindFirstChild("HumanoidRootPart")
+	local humanoid=char and char:FindFirstChildOfClass("Humanoid")
+
+	if enabled then
+		if not char or not root or not humanoid then
+			F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100))
+			S.invisibleEnabled=false; F.refreshToggles(); return
+		end
+		S.invisibleDepth=CONST.INVISIBLE_DEPTH
+		S.invisibleVirtualPos=root.Position
+		local gy=F.resolveVirtualGround(S.invisibleVirtualPos)
+		S.invisibleVirtualPos=Vector3.new(S.invisibleVirtualPos.X,gy,S.invisibleVirtualPos.Z)
+		S.invisibleVirtualVelY=0
+
+		local look=root.CFrame.LookVector
+		S.invisibleFaceYaw=math.atan2(-look.X, -look.Z)
+
+		S.invisibleSavedMaxHealth=humanoid.MaxHealth
+		pcall(function()
+			humanoid.MaxHealth=1e9
+			humanoid.Health=humanoid.MaxHealth
+		end)
+
+		F.createGhost()
+		F.hideRealCharacterLocally(char)
+		F.loadInvisibleAnimations(char)
+
+		local equippedTool = char:FindFirstChildOfClass("Tool")
+		S.surfaceForTool = (equippedTool ~= nil)
+		S._wasSurfaceForTool = false
+
+		S.invisibleJumpConn=UserInputService.JumpRequest:Connect(function()
+			if not S.invisibleEnabled then return end
+			if S.invisibleSuspend then return end
+			if S.invisibleVirtualVelY==0 then
+				S.invisibleVirtualVelY=CONST.JUMP_VELOCITY
+			end
+		end)
+
+		F.startInvisibleLoop()
+		F.setStatus(("Invisible ON (Depth %d / 正立)"):format(S.invisibleDepth),Color3.fromRGB(0,220,255))
+	else
+		if char then
+			F.setGhostVisible(true)
+			F.setCharacterSurfaceVisible(char, true)
+			F.restoreRealCharacter(char)
+			if root and S.invisibleVirtualPos then
+				root.CFrame=CFrame.new(S.invisibleVirtualPos)
+				root.AssemblyLinearVelocity=Vector3.zero
+				root.AssemblyAngularVelocity=Vector3.zero
+			end
+			if humanoid then
+				humanoid.CameraOffset=Vector3.new(0,0,0)
+				if S.invisibleSavedMaxHealth then
+					pcall(function()
+						humanoid.MaxHealth=S.invisibleSavedMaxHealth
+						if humanoid.Health>humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
+					end)
+					S.invisibleSavedMaxHealth=nil
+				end
+				F.restoreStates(humanoid)
+			end
+		end
+		F.unloadInvisibleAnimations()
+		F.destroyGhost()
+		S.invisibleVirtualPos=nil
+		S.invisibleVirtualVelY=0
+		S.invisibleSuspend=false
+		S.invisibleSurfacePos=nil
+		S.surfaceForTool=false
+		S._wasSurfaceForTool=false
+		S.lastValidGroundY=nil
+		F.setStatus("Invisible OFF",Color3.fromRGB(180,180,190))
+	end
+end
+
+-- ===== Tool Hook =====
+function F.hookTool(tool)
+	if not tool or not tool:IsA("Tool") then return end
+	if tool:GetAttribute("MroxToolHooked") then return end
+	pcall(function() tool:SetAttribute("MroxToolHooked", true) end)
+
+	pcall(function()
+		tool.Equipped:Connect(function()
+			if not S.invisibleEnabled then return end
+			S.surfaceForTool = true
+		end)
+		tool.Unequipped:Connect(function()
+			S.surfaceForTool = false
+		end)
+	end)
+end
+
+function F.setupToolHook()
+	if S.toolHookConn then
+		pcall(function() S.toolHookConn:Disconnect() end)
+		S.toolHookConn=nil
+	end
+	if S.toolHookPlayerConn then
+		pcall(function() S.toolHookPlayerConn:Disconnect() end)
+		S.toolHookPlayerConn=nil
+	end
+
+	local function hookBackpack(backpack)
+		if not backpack then return end
+		pcall(function()
+			for _, tool in ipairs(backpack:GetChildren()) do
+				if tool:IsA("Tool") then F.hookTool(tool) end
+			end
+		end)
+		if S.toolHookConn then pcall(function() S.toolHookConn:Disconnect() end) end
+		local ok, conn = pcall(function() return backpack.ChildAdded:Connect(F.hookTool) end)
+		if ok then S.toolHookConn = conn end
+	end
+
+	local backpack = player:FindFirstChild("Backpack")
+	if backpack then
+		hookBackpack(backpack)
+	end
+
+	local ok2, pconn = pcall(function()
+		return player.ChildAdded:Connect(function(child)
+			if child.Name == "Backpack" then
+				task.wait(0.05)
+				hookBackpack(child)
+			end
+		end)
+	end)
+	if ok2 then S.toolHookPlayerConn = pconn end
+
+	local function hookCharacter(char)
+		if not char then return end
+		pcall(function()
+			for _, child in ipairs(char:GetChildren()) do
+				if child:IsA("Tool") then F.hookTool(child) end
+			end
+		end)
+		pcall(function()
+			char.ChildAdded:Connect(function(child)
+				if child:IsA("Tool") then F.hookTool(child) end
+			end)
+		end)
+	end
+
+	local existingChar=player.Character
+	if existingChar then
+		hookCharacter(existingChar)
+	end
+	pcall(function()
+		player.CharacterAdded:Connect(function(char)
+			task.wait(0.5)
+			hookCharacter(char)
+			local bp = player:FindFirstChild("Backpack")
+			if bp then hookBackpack(bp) end
+		end)
+	end)
+end
+
+-- ===== Auto Grab =====
+function F.getEffectivePosition()
+	if S.invisibleEnabled and S.invisibleVirtualPos then
+		return S.invisibleVirtualPos
+	end
+	local char=player.Character
+	if char then
+		local root=char:FindFirstChild("HumanoidRootPart")
+		if root then return root.Position end
+	end
+	return Vector3.zero
+end
+
+function F.getPromptPart(prompt):BasePart?
+	local parent=prompt.Parent
+	if not parent then return nil end
+	if parent:IsA("BasePart") then return parent end
+	if parent:IsA("Model") then return parent.PrimaryPart or parent:FindFirstChildWhichIsA("BasePart") end
+	if parent:IsA("Attachment") then
+		local pp=parent.Parent
+		if pp and pp:IsA("BasePart") then return pp end
+		return nil
+	end
+	return parent:FindFirstChildWhichIsA("BasePart",true)
+end
+
+function F.isStealPrompt(prompt):boolean
+	if not prompt or not prompt.Parent then return false end
+	local at=(prompt.ActionText or ""):lower()
+	local ot=(prompt.ObjectText or ""):lower()
+
+	local rejectWords={
+		"buy","purchase","shop","claim","rent","lease","open","use",
+		"craft","upgrade","sell","feed","deposit","withdraw","own",
+		"build","unlock","spawn","start","begin","enter","exit",
+		"portal","teleport","activate","select","choose","pick",
+		"collect","harvest","manage","place","equip","store"
+	}
+	for _,kw in ipairs(rejectWords) do
+		if at:find(kw,1,true) then return false end
+	end
+
+	local part=F.getPromptPart(prompt)
+	local plot=nil
+	local isOwnPlot=false
+	if part then
+		plot=part:FindFirstAncestorOfClass("Model")
+		if plot then isOwnPlot=F.isOwnPlot(plot) end
+	end
+
+	if at:find("steal") or at:find("rob") or at:find("grab") or at:find("盗") then
+		if isOwnPlot then return false end
+		return true
+	end
+
+	if (ot:find("steal") or ot:find("rob")) and not isOwnPlot then
+		return true
+	end
+
+	if (ot:find("brainrot") or ot:find("brain")) and not isOwnPlot then
+		if plot then
+			local earn=""
+			pcall(function()
+				earn=F.extractEarnText(plot,part,prompt)
+			end)
+			if earn~="" and earn:find("%$") then return true end
+		end
+	end
+
+	return false
+end
+
+function F.getFirePromptFn()
+	if S._firePromptChecked then return S._firePromptFn end
+	S._firePromptChecked=true
+	S._firePromptFn=false
+	pcall(function()
+		local env=getfenv(1)
+		if env and type(env.fireproximityprompt)=="function" then
+			S._firePromptFn=env.fireproximityprompt
+			return
+		end
+	end)
+	if S._firePromptFn==false then
+		pcall(function()
+			if type(_G.fireproximityprompt)=="function" then
+				S._firePromptFn=_G.fireproximityprompt
+				return
+			end
+		end)
+	end
+	if S._firePromptFn==false then
+		pcall(function()
+			if type(fireproximityprompt)=="function" then
+				S._firePromptFn=fireproximityprompt
+			end
+		end)
+	end
+	return S._firePromptFn
+end
+
+function F.triggerPrompt(prompt)
+	if not prompt or not prompt.Parent then return end
+	if not prompt:IsDescendantOf(workspace) then return end
+	pcall(function()
+		prompt.MaxActivationDistance=9e9
+		prompt.RequiresLineOfSight=false
+		prompt.ClickablePrompt=true
+		prompt.HoldDuration=0
+	end)
+	local fireFn=F.getFirePromptFn()
+	if type(fireFn)=="function" then
+		local ok=pcall(fireFn, prompt, 9e9, CONST.HOLD_DURATION)
+		if ok then return end
+	end
+	pcall(function()
+		prompt:InputHoldBegin()
+		task.wait(CONST.FALLBACK_HOLD_DURATION)
+		prompt:InputHoldEnd()
+	end)
+end
+
+function F.triggerPromptAtPosition(prompt, surfacePos)
+	if not prompt or not prompt.Parent then return end
+	if not prompt:IsDescendantOf(workspace) then return end
+	if not S.invisibleEnabled then
+		F.triggerPrompt(prompt)
+		return
+	end
+	if not surfacePos then
+		F.triggerPrompt(prompt)
+		return
+	end
+	local char=player.Character
+	if not char then F.triggerPrompt(prompt); return end
+	local root=char:FindFirstChild("HumanoidRootPart")
+	if not root then F.triggerPrompt(prompt); return end
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+
+	local resolvedSurface=F.resolveTargetPosition(surfacePos)
+
+	S.invisibleSuspend=true
+	S.invisibleSurfacePos=resolvedSurface
+	root.CFrame=CFrame.new(resolvedSurface) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
+	root.AssemblyLinearVelocity=Vector3.zero
+	root.AssemblyAngularVelocity=Vector3.zero
+	if humanoid then humanoid.CameraOffset=Vector3.zero end
+
+	RunService.Heartbeat:Wait()
+	task.wait(CONST.SURFACE_REPLICATION_WAIT)
+
+	if humanoid and humanoid.Health<=0 then
+		S.invisibleSurfacePos=nil
+		S.invisibleSuspend=false
+		return
+	end
+
+	F.triggerPrompt(prompt)
+
+	task.wait(CONST.SURFACE_TRIGGER_HOLD)
+
+	S.invisibleSurfacePos=nil
+	S.invisibleSuspend=false
+end
+
+function F.detectStolen(prompt, part, beforeEnabled, beforePos)
+	if not prompt then return true end
+	if not prompt.Parent then return true end
+	if not prompt:IsDescendantOf(workspace) then return true end
+	if beforeEnabled and not prompt.Enabled then return true end
+	if part then
+		if not part.Parent then return true end
+		if beforePos then
+			local moved = (part.Position - beforePos).Magnitude
+			if moved > 5 then return true end
+		end
+	end
+	return false
+end
+
+function F.doBypassGlitch(char, root)
+	if not S.bypassModeEnabled then return end
+	if not root or not root.Parent then return end
+	local now = os.clock()
+	if S._bypassGlitchLastTime > 0 and (now - S._bypassGlitchLastTime) < CONST.BYPASS_GLITCH_COOLDOWN then
+		return
+	end
+	S._bypassGlitchLastTime = now
+
+	local originCF = root.CFrame
+	root.CFrame = CFrame.new(originCF.Position + CONST.BYPASS_GLITCH_OFFSET)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+	RunService.Heartbeat:Wait()
+	if root.Parent then
+		root.CFrame = originCF
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+end
+
+function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
+	if not prompt or not prompt.Parent then return false end
+	if not promptPos then return false end
+	if S.bypassInProgress then return false end
+	S.bypassInProgress = true
+
+	local stealSuccess = false
+
+	local ok, err = pcall(function()
+		-- ═══ Invisible パス（従来通り） ═══
+		if S.invisibleEnabled then
+			local part = F.getPromptPart(prompt)
+			local beforeEnabled = prompt.Enabled
+			local beforePos = part and part.Position
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if root and root.Parent then
+				F.doBypassGlitch(char, root)
+			end
+			F.triggerPromptAtPosition(prompt, promptPos)
+			local detStart = os.clock()
+			while os.clock() - detStart < CONST.DETECTION_TIMEOUT do
+				if S.autoStealAllCancelled then break end
+				if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
+					stealSuccess = true
+					break
+				end
+				RunService.Heartbeat:Wait()
+			end
+			return
+		end
+
+		-- ═══ Visible パス ═══
+		local char=player.Character
+		if not char then return end
+		local root=char:FindFirstChild("HumanoidRootPart")
+		local humanoid=char:FindFirstChildOfClass("Humanoid")
+		if not root or not humanoid then return end
+
+		local originPos = root.Position
+		local resolvedTarget = F.resolveTargetPosition(promptPos)
+
+		local part = F.getPromptPart(prompt)
+		local beforeEnabled = prompt.Enabled
+		local beforePos = part and part.Position
+
+		F.disableDangerStates(humanoid)
+
+		-- ★ 行き：地下経由で目的地へ
+		if S.bypassModeEnabled then
+			-- 1. 現在地の地下
+			root.CFrame = CFrame.new(originPos + CONST.BYPASS_GLITCH_OFFSET)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			RunService.Heartbeat:Wait()
+			if player.Character ~= char then
+				pcall(function() F.restoreStates(humanoid) end)
+				return
+			end
+			-- 2. 目的地の地下
+			root.CFrame = CFrame.new(resolvedTarget + CONST.BYPASS_GLITCH_OFFSET)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			RunService.Heartbeat:Wait()
+			if player.Character ~= char then
+				pcall(function() F.restoreStates(humanoid) end)
+				return
+			end
+			-- 3. 目的地の地上
+			root.CFrame = CFrame.new(resolvedTarget)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		else
+			F.doBypassGlitch(char, root)
+			root.CFrame = CFrame.new(resolvedTarget)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
+
+		local cancelDetected = false
+		local startTime = os.clock()
+		while os.clock() - startTime < CONST.SURFACE_REPLICATION_WAIT do
+			if player.Character ~= char then cancelDetected = true; break end
+			if humanoid.Health <= 0 then cancelDetected = true; break end
+			if S.autoStealAllCancelled then cancelDetected = true; break end
+			RunService.Heartbeat:Wait()
+		end
+
+		if not cancelDetected and humanoid.Health > 0 and player.Character == char then
+			pcall(function() F.triggerPrompt(prompt) end)
+			local detStart = os.clock()
+			while os.clock() - detStart < CONST.DETECTION_TIMEOUT do
+				if S.autoStealAllCancelled then break end
+				if player.Character ~= char then break end
+				if humanoid.Health <= 0 then break end
+				if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
+					stealSuccess = true
+					break
+				end
+				RunService.Heartbeat:Wait()
+			end
+		end
+
+		-- ★ 帰り：地下経由で帰還
+		if player.Character == char and root.Parent then
+			local returnPos = (stealSuccess and successReturnPos) or originPos
+
+			if S.bypassModeEnabled then
+				-- 1. 目的地の地下
+				root.CFrame = CFrame.new(resolvedTarget + CONST.BYPASS_GLITCH_OFFSET)
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+				RunService.Heartbeat:Wait()
+				-- 2. 帰還先の地下
+				root.CFrame = CFrame.new(returnPos + CONST.BYPASS_GLITCH_OFFSET)
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+				RunService.Heartbeat:Wait()
+				-- 3. 帰還先の地上
+				root.CFrame = CFrame.new(returnPos)
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+			else
+				F.doBypassGlitch(char, root)
+				root.CFrame = CFrame.new(returnPos)
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+
+		pcall(function() F.restoreStates(humanoid) end)
+	end)
+
+	if not ok then
+		warn("[Mrox] bypass error: " .. tostring(err))
+	end
+	S.bypassInProgress = false
+	S.lastStealTime = os.clock()
+
+	return stealSuccess
+end
+
+function F.isOwnPlot(plot):boolean
+	local sign=plot:FindFirstChild("PlotSign")
+	if not sign then return false end
+	local yourBase=sign:FindFirstChild("YourBase")
+	if not yourBase then return false end
+	if yourBase:IsA("BillboardGui") then return yourBase.Enabled==true end
+	return false
+end
+function F.getOwnPlot()
+	local plotsFolder=workspace:FindFirstChild("Plots")
+	if not plotsFolder then return nil end
+	for _,plot in ipairs(plotsFolder:GetChildren()) do
+		if plot:IsA("Model") and F.isOwnPlot(plot) then return plot end
+	end
+	return nil
+end
+function F.extractEarnText(plot,part,prompt):string
+	local candidates={}
+	pcall(function()
+		if prompt.ObjectText~="" then table.insert(candidates,{text=prompt.ObjectText}) end
+	end)
+	pcall(function()
+		for _,desc in ipairs(plot:GetDescendants()) do
+			if desc:IsA("TextLabel") and desc.Text:find("%$") then
+				table.insert(candidates,{text=desc.Text})
+			end
+		end
+	end)
+	local best=""
+	for _,c in ipairs(candidates) do
+		if c.text:find("%$") and (best=="" or #c.text<#best) then best=c.text end
+	end
+	return best
+end
+
+function F.getAllStealPrompts()
+	local list={}
+	local idx=0
+	local function scanContainer(container,plotNameOverride)
+		for _,desc in ipairs(container:GetDescendants()) do
+			if desc:IsA("ProximityPrompt") and desc.Enabled and F.isStealPrompt(desc) then
+				local part=F.getPromptPart(desc)
+				if part then
+					idx+=1
+					local pos=part.Position
+					local objName=desc.ObjectText~="" and desc.ObjectText or part.Name
+					local plotName=plotNameOverride or part.Name
+					local uid=plotName.."_"..part.Name.."_"..idx
+					local earn=""
+					pcall(function()
+						local plot=part:FindFirstAncestorOfClass("Model")
+						if plot then earn=F.extractEarnText(plot,part,desc) end
+					end)
+					table.insert(list,{prompt=desc,pos=pos,name=objName,uid=uid,plotName=plotName,earn=earn})
+				end
+			end
+		end
+	end
+	local plotsFolder=workspace:FindFirstChild("Plots")
+	if plotsFolder then
+		for _,plot in ipairs(plotsFolder:GetChildren()) do
+			if plot:IsA("Model") and not F.isOwnPlot(plot) then
+				scanContainer(plot,plot.Name)
+			end
+		end
+	end
+	if #list==0 then
+		for _,desc in ipairs(workspace:GetDescendants()) do
+			if desc:IsA("ProximityPrompt") and desc.Enabled and F.isStealPrompt(desc) then
+				local part=F.getPromptPart(desc)
+				if part then
+					local char=player.Character
+					if not (char and part:IsDescendantOf(char)) then
+						local isOwn=false
+						local plot=part:FindFirstAncestorOfClass("Model")
+						if plot and F.isOwnPlot(plot) then isOwn=true end
+						if not isOwn then
+							idx+=1
+							local pos=part.Position
+							local objName=desc.ObjectText~="" and desc.ObjectText or part.Name
+							local plotName=plot and plot.Name or part.Name
+							local uid=plotName.."_"..part.Name.."_"..idx
+							local earn=""
+							pcall(function()
+								if plot then earn=F.extractEarnText(plot,part,desc) end
+							end)
+							table.insert(list,{prompt=desc,pos=pos,name=objName,uid=uid,plotName=plotName,earn=earn})
+						end
+					end
+				end
+			end
+		end
+	end
+	return list
+end
+
+function F.findClosestPrompt(pos, radius, opts)
+	opts = opts or {}
+	local skipFusing = opts.skipFusing or false
+	local skipRecentPlayers = opts.skipRecentPlayers or false
+	local closest=nil
+	local closestDist=radius
+	local closestPos=nil
+	for _,item in ipairs(F.getAllStealPrompts()) do
+		local d=(item.pos-pos).Magnitude
+		if d<closestDist then
+			local skip = false
+			if skipFusing or skipRecentPlayers then
+				local part = F.getPromptPart(item.prompt)
+				if part then
+					if skipFusing and F.isBrainrotFusing(item.prompt, part) then
+						skip = true
+					end
+					if not skip and skipRecentPlayers then
+						local plot = F.findPlotAncestor(part)
+						if plot then
+							local owner = F.getPlotOwner(plot)
+							if owner and F.isPlayerRecentlyJoined(owner) then
+								skip = true
+							end
+						end
+					end
+				end
+			end
+			if not skip then
+				closestDist=d; closest=item.prompt; closestPos=item.pos
+			end
+		end
+	end
+	return closest,closestDist,closestPos
+end
+
+function F.findTargetPrompt(pos,radius)
+	if not S.selectedTargetUid then return nil,radius,nil end
+	for _,item in ipairs(F.getAllStealPrompts()) do
+		if item.uid==S.selectedTargetUid then
+			local d=(item.pos-pos).Magnitude
+			if d<radius then return item.prompt,d,item.pos end
+			return nil,d,item.pos
+		end
+	end
+	return nil,radius,nil
+end
+
+-- ===== Auto Steal All =====
+function F.autoStealAllStart()
+	if S.autoStealAllActive then return end
+	if not player.Character then
+		F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100))
+		return
+	end
+
+	S.autoStealAllEnabled = true
+	S.autoStealAllCancelled = false
+	F.refreshToggles()
+	F.persistConfig()
+	F.setStatus("Auto Steal All ON",Color3.fromRGB(255,100,180))
+
+	task.spawn(F.autoStealAllLoop)
+end
+
+function F.autoStealAllStop()
+	S.autoStealAllEnabled = false
+	S.autoStealAllCancelled = true
+	F.refreshToggles()
+	F.persistConfig()
+	F.setStatus("Auto Steal All: キャンセル中...",Color3.fromRGB(255,200,100))
+end
+
+function F.autoStealAllLoop()
+	if S.autoStealAllActive then return end
+	S.autoStealAllActive = true
+
+	local anchorPos = F.getEffectivePosition()
+	local firstStealDone = false
+	local attemptsWithoutSuccess = 0
+
+	while S.autoStealAllEnabled and not S.autoStealAllCancelled do
+		local char = player.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+
+		if not char or not root or not humanoid then
+			task.wait(0.3)
+		else
+			local prompt, dist, promptPos = F.findClosestPrompt(anchorPos, CONST.AUTO_STEAL_MAX_RADIUS, {
+				skipFusing = true,
+				skipRecentPlayers = true,
+			})
+
+			if prompt then
+				local successReturnPos = nil
+				if not firstStealDone and S.respawnTPPosition then
+					successReturnPos = S.respawnTPPosition
+				end
+
+				local stolen = F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
+
+				if S.autoStealAllCancelled then break end
+
+				if stolen then
+					attemptsWithoutSuccess = 0
+					if not firstStealDone then
+						firstStealDone = true
+						if S.respawnTPPosition then
+							anchorPos = S.respawnTPPosition
+							F.setStatus("Auto Steal All: insta steal位置で継続",Color3.fromRGB(255,100,180))
+						end
+					end
+				else
+					attemptsWithoutSuccess = attemptsWithoutSuccess + 1
+					if attemptsWithoutSuccess >= 5 then
+						attemptsWithoutSuccess = 0
+					end
+				end
+
+				task.wait(CONST.AUTO_STEAL_CYCLE_WAIT)
+			else
+				task.wait(0.5)
+			end
+		end
+	end
+
+	S.autoStealAllActive = false
+	S.autoStealAllCancelled = false
+	S.autoStealAllEnabled = false
+	F.refreshToggles()
+	F.persistConfig()
+	F.setStatus("Auto Steal All OFF",Color3.fromRGB(180,180,190))
+end
+
+function F.setAutoStealAll(enabled)
+	if enabled then
+		F.autoStealAllStart()
+	else
+		F.autoStealAllStop()
+	end
+end
+
+-- ===== Auto Grab =====
+function F.autoGrabClearState()
+	S.autoGrabStealActive=false
+	S.autoGrabCurrentPrompt=nil
+	S.autoGrabCurrentPart=nil
+	S.autoGrabBeforeEnabled=nil
+	S.autoGrabBeforePos=nil
+	S.autoGrabStealStartTime=0
+end
+
+function F.runAutoGrab()
+	pcall(function()
+		if S.autoStealAllEnabled or S.autoStealAllActive then return end
+		if S.autoGrabStealActive then return end
+		local now=os.clock()
+		if now-S.lastStealTime<CONST.STEAL_COOLDOWN then return end
+		if S.bypassInProgress then return end
+		if S.isTeleporting then return end
+
+		local pos=F.getEffectivePosition()
+
+		local prompt, promptDist, promptPos
+		if S.grabMode=="All" then
+			prompt,promptDist,promptPos=F.findClosestPrompt(pos,S.currentGrabRadius,{skipFusing=true})
+		else
+			if not S.selectedTargetUid then
+				F.setStatus("Target未選択",Color3.fromRGB(255,200,100))
+				return
+			end
+			prompt,promptDist,promptPos=F.findTargetPrompt(pos,S.currentGrabRadius)
+			if not prompt then
+				F.setStatus("Targetが範囲外です",Color3.fromRGB(255,200,100))
+				return
+			end
+		end
+
+		if not prompt then return end
+
+		S.lastStealTime = now
+		S.autoGrabStealActive = true
+
+		local modeText = S.grabMode=="All" and "All" or "Target"
+
+		task.spawn(function()
+			local ok, err = pcall(function()
+				local part = F.getPromptPart(prompt)
+				local beforeEnabled = prompt.Enabled
+				local beforePos = part and part.Position
+
+				S.autoGrabCurrentPrompt = prompt
+				S.autoGrabCurrentPart = part
+				S.autoGrabBeforeEnabled = beforeEnabled
+				S.autoGrabBeforePos = beforePos
+				S.autoGrabStealStartTime = os.clock()
+
+				F.triggerPromptAtPosition(prompt, promptPos)
+
+				F.setStatus(("AutoGrab[%s]: Steal (%.1f studs)"):format(modeText, promptDist),Color3.fromRGB(100,220,120))
+
+				local startTime = os.clock()
+				local detected = false
+				while os.clock() - startTime < CONST.AUTO_GRAB_STEAL_TIMEOUT do
+					if not S.autoGrabEnabled then break end
+					if S.autoGrabCurrentPrompt ~= prompt then break end
+					if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
+						detected = true
+						break
+					end
+					RunService.Heartbeat:Wait()
+				end
+			end)
+			F.autoGrabClearState()
+			S.lastStealTime = os.clock()
+			if not ok then
+				warn("[Mrox] autoGrab task error: "..tostring(err))
+			end
+		end)
+	end)
+end
+
+function F.setAutoGrab(enabled)
+	S.autoGrabEnabled=enabled
+	F.refreshToggles()
+	F.persistConfig()
+	if S.autoGrabConn then S.autoGrabConn:Disconnect(); S.autoGrabConn=nil end
+	if not enabled then
+		F.autoGrabClearState()
+	end
+	if enabled then
+		S.lastAutoGrabCheck=os.clock()
+		S.autoGrabConn=RunService.Heartbeat:Connect(function()
+			if not S.autoGrabEnabled then return end
+			if S.invisibleSuspend then return end
+			if S.surfaceForTool then return end
+			if S.bypassInProgress then return end
+			if S.autoStealAllEnabled or S.autoStealAllActive then return end
+			if S.autoGrabStealActive then return end
+			local now=os.clock()
+			if now-S.lastAutoGrabCheck>=CONST.AUTO_GRAB_INTERVAL then
+				S.lastAutoGrabCheck=now
+				F.runAutoGrab()
+			end
+		end)
+		local modeText=S.grabMode=="All" and "All" or "Target"
+		F.setStatus(("Auto Grab ON (%s)"):format(modeText),Color3.fromRGB(255,100,180))
+	else
+		F.setStatus("Auto Grab OFF",Color3.fromRGB(180,180,190))
+	end
+end
+
+function F.setBypassMode(enabled)
+	S.bypassModeEnabled=enabled
+	F.refreshToggles()
+	F.persistConfig()
+	if enabled then
+		F.setStatus("Bypass Mode ON (地下経由)",Color3.fromRGB(255,100,180))
+	else
+		F.setStatus("Bypass Mode OFF",Color3.fromRGB(180,180,190))
+	end
+end
+
+function F.refreshTargetList()
+	if not UI.targetListFrame then return end
+	for _,child in ipairs(UI.targetListFrame:GetChildren()) do
+		if child:IsA("TextButton") or child:IsA("Frame") then child:Destroy() end
+	end
+	S.detectedTargets={}
+	local all=F.getAllStealPrompts()
+	if #all==0 then
+		local lbl=Instance.new("TextLabel")
+		lbl.Size=UDim2.new(1,0,0,32)
+		lbl.BackgroundTransparency=1
+		lbl.Text="他拠点の盗み対象が見つかりません"
+		lbl.TextColor3=Color3.fromRGB(150,150,160)
+		lbl.Font=Enum.Font.Gotham
+		lbl.TextSize=FS_SMALL
+		lbl.Active=false
+		lbl.ZIndex=23
+		lbl.Parent=UI.targetListFrame
+		return
+	end
+	for i,item in ipairs(all) do
+		table.insert(S.detectedTargets,{uid=item.uid,name=item.name,pos=item.pos,prompt=item.prompt,plotName=item.plotName,earn=item.earn})
+		local btn=Instance.new("TextButton")
+		btn.Size=UDim2.new(1,0,0,30)
+		btn.LayoutOrder=i
+		btn.BackgroundColor3=(item.uid==S.selectedTargetUid) and BTN_ON or BTN_OFF
+		btn.BorderSizePixel=0
+		btn.Text=""
+		btn.Active=true
+		btn.ZIndex=23
+		btn.Parent=UI.targetListFrame
+		local corner=Instance.new("UICorner")
+		corner.CornerRadius=UDim.new(0,5)
+		corner.Parent=btn
+		local nameLabel=Instance.new("TextLabel")
+		nameLabel.Size=UDim2.new(1,-8,0,15)
+		nameLabel.Position=UDim2.new(0,4,0,0)
+		nameLabel.BackgroundTransparency=1
+		nameLabel.Text=("%s [%s]"):format(item.name,item.plotName)
+		nameLabel.TextColor3=Color3.new(1,1,1)
+		nameLabel.Font=Enum.Font.Gotham
+		nameLabel.TextSize=FS_SMALL
+		nameLabel.TextXAlignment=Enum.TextXAlignment.Left
+		nameLabel.TextTruncate=Enum.TextTruncate.AtEnd
+		nameLabel.Active=false
+		nameLabel.ZIndex=24
+		nameLabel.Parent=btn
+		local earnLabel=Instance.new("TextLabel")
+		earnLabel.Size=UDim2.new(1,-8,0,13)
+		earnLabel.Position=UDim2.new(0,4,0,15)
+		earnLabel.BackgroundTransparency=1
+		earnLabel.Text=item.earn~="" and item.earn or "$0/s"
+		earnLabel.TextColor3=Color3.fromRGB(100,220,120)
+		earnLabel.Font=Enum.Font.GothamBold
+		earnLabel.TextSize=FS_SMALL-1
+		earnLabel.TextXAlignment=Enum.TextXAlignment.Left
+		earnLabel.Active=false
+		earnLabel.ZIndex=24
+		earnLabel.Parent=btn
+		local uid=item.uid
+		btn.MouseButton1Click:Connect(function()
+			S.selectedTargetUid=uid
+			if UI.targetDisplayLabel then
+				UI.targetDisplayLabel.Text=("Target: %s"):format(item.name)
+				UI.targetDisplayLabel.TextColor3=Color3.fromRGB(100,220,120)
+			end
+			F.refreshTargetList()
+			F.persistConfig()
+			F.setStatus(("Target選択: %s"):format(item.name),Color3.fromRGB(100,220,120))
+		end)
+	end
+end
+
+-- ===== Teleport =====
+function F.cancelActive()
+	if S.activeConn then S.activeConn:Disconnect(); S.activeConn=nil end
+	S.isTeleporting=false
+end
+
+function F.gradualSnapToGround(char,root,targetY)
+	local params=F.makeRayParams()
+	local result=workspace:Raycast(root.Position,Vector3.new(0,-50,0),params)
+	if not result then return end
+	local groundY=result.Position.Y+CONST.GROUND_OFFSET
+	if groundY>targetY+CONST.GROUND_OFFSET+1 then return end
+	local startY=root.Position.Y
+	local deltaY=groundY-startY
+	if math.abs(deltaY)<0.5 then return end
+	local lookDir=Vector3.new(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z)
+	if lookDir.Magnitude<0.001 then lookDir=Vector3.new(0,0,-1) end
+	lookDir=lookDir.Unit
+	local basePos=root.Position
+	for step=1,CONST.GROUND_SNAP_STEPS do
+		local t=step/CONST.GROUND_SNAP_STEPS
+		local newY=startY+deltaY*t
+		local pos=Vector3.new(basePos.X,newY,basePos.Z)
+		root.CFrame=CFrame.new(pos,pos+lookDir)
+		root.AssemblyLinearVelocity=Vector3.zero
+		root.AssemblyAngularVelocity=Vector3.zero
+		if step<CONST.GROUND_SNAP_STEPS then RunService.Heartbeat:Wait() end
+	end
+end
+
+function F.holdPosition(root,lookDir,holdTime)
+	local holdStart=os.clock()
+	local holdPos=root.Position
+	root.CFrame=CFrame.new(holdPos,holdPos+lookDir)
+	root.AssemblyLinearVelocity=Vector3.zero
+	root.AssemblyAngularVelocity=Vector3.zero
+	if holdTime<=0.05 then
+		RunService.Heartbeat:Wait()
+		root.CFrame=CFrame.new(holdPos,holdPos+lookDir)
+		root.AssemblyLinearVelocity=Vector3.zero
+		root.AssemblyAngularVelocity=Vector3.zero
+		return
+	end
+	while os.clock()-holdStart<holdTime do
+		root.CFrame=CFrame.new(holdPos,holdPos+lookDir)
+		root.AssemblyLinearVelocity=Vector3.zero
+		root.AssemblyAngularVelocity=Vector3.zero
+		RunService.Heartbeat:Wait()
+	end
+	root.CFrame=CFrame.new(holdPos,holdPos+lookDir)
+	root.AssemblyLinearVelocity=Vector3.zero
+	root.AssemblyAngularVelocity=Vector3.zero
+end
+
+-- ★ 変更：bypass mode時は地下経由で目的地へ
+function F.doInstantTeleport(char,root,targetPos)
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	if humanoid then F.disableDangerStates(humanoid) end
+	local lookDir=Vector3.new(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z)
+	if lookDir.Magnitude<0.001 then lookDir=Vector3.new(0,0,-1) end
+	lookDir=lookDir.Unit
+
+	-- ═══ Invisible パス（従来通り。bypass時は一瞬の dip のみ） ═══
+	if S.invisibleEnabled then
+		F.doBypassGlitch(char, root)
+		S.invisibleVirtualPos=targetPos
+		S.invisibleVirtualVelY=0
+		S.invisibleFaceYaw=math.atan2(-lookDir.X, -lookDir.Z)
+		local realPos=targetPos-Vector3.new(0,S.invisibleDepth,0)
+		if S.surfaceForTool then
+			realPos = targetPos
+		end
+		root.CFrame=CFrame.new(realPos) * CFrame.Angles(0, S.invisibleFaceYaw, 0)
+		root.AssemblyLinearVelocity=Vector3.zero
+		root.AssemblyAngularVelocity=Vector3.zero
+		F.updateGhostFromReal()
+		if humanoid then F.restoreStates(humanoid) end
+		return
+	end
+
+	-- ═══ ★ Bypass モード：地下経由で目的地へ ═══
+	if S.bypassModeEnabled then
+		local originPos = root.Position
+
+		-- 1. 現在地の地下へ潜る
+		root.CFrame = CFrame.new(originPos + CONST.BYPASS_GLITCH_OFFSET)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		RunService.Heartbeat:Wait()
+		if player.Character ~= char then
+			if humanoid then F.restoreStates(humanoid) end
+			return
+		end
+
+		-- 2. 目的地の地下へ移動（地下に埋まったまま）
+		root.CFrame = CFrame.new(targetPos + CONST.BYPASS_GLITCH_OFFSET)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		RunService.Heartbeat:Wait()
+		if player.Character ~= char then
+			if humanoid then F.restoreStates(humanoid) end
+			return
+		end
+
+		-- 3. 目的地の地上へ浮上
+		root.CFrame = CFrame.new(targetPos, targetPos + lookDir)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		F.gradualSnapToGround(char, root, targetPos.Y)
+		F.holdPosition(root, lookDir, CONST.INSTANT_HOLD_TIME)
+		if humanoid then F.restoreStates(humanoid) end
+		return
+	end
+
+	-- ═══ 通常モード ═══
+	F.doBypassGlitch(char, root)  -- bypass off なので no-op
+	root.CFrame=CFrame.new(targetPos,targetPos+lookDir)
+	root.AssemblyLinearVelocity=Vector3.zero
+	root.AssemblyAngularVelocity=Vector3.zero
+	F.gradualSnapToGround(char,root,targetPos.Y)
+	F.holdPosition(root,lookDir,CONST.INSTANT_HOLD_TIME)
+	if humanoid then F.restoreStates(humanoid) end
+end
+
+-- ★ 変更：bypass mode時は地下経由で移動
+function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	F.disableDangerStates(humanoid)
+
+	-- ═══ Invisible パス（従来通り） ═══
+	if S.invisibleEnabled then
+		F.doBypassGlitch(char, root)
+		local startPos=S.invisibleVirtualPos or targetPos
+		local totalLen=(targetPos-startPos).Magnitude
+		if totalLen<0.01 then
+			F.doInstantTeleport(char,root,targetPos)
+			S.isTeleporting=false
+			S.lastTeleportTime=os.clock()
+			if onComplete then onComplete() end
+			return
+		end
+		local duration=math.max(0.05,totalLen/math.max(1,speed))
+		local startTime=os.clock()
+		local lookDir=Vector3.new(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z)
+		if lookDir.Magnitude<0.001 then lookDir=Vector3.new(0,0,-1) end
+		lookDir=lookDir.Unit
+		local conn
+		conn=RunService.Heartbeat:Connect(function()
+			if not S.invisibleEnabled or not player.Character or player.Character~=char then
+				conn:Disconnect()
+				if S.activeConn==conn then S.activeConn=nil end
+				S.isTeleporting=false
+				return
+			end
+			local alpha=math.clamp((os.clock()-startTime)/duration,0,1)
+			local eased=alpha*alpha*(3-2*alpha)
+			local curPos=startPos:Lerp(targetPos,eased)
+			S.invisibleVirtualPos=curPos
+			S.invisibleVirtualVelY=0
+			local realPos=curPos-Vector3.new(0,S.invisibleDepth,0)
+			if S.surfaceForTool then realPos = curPos end
+			root.CFrame=CFrame.new(realPos) * CFrame.Angles(0, S.invisibleFaceYaw, 0)
+			root.AssemblyLinearVelocity=Vector3.zero
+			root.AssemblyAngularVelocity=Vector3.zero
+			F.updateGhostFromReal()
+			if alpha>=1 then
+				conn:Disconnect()
+				if S.activeConn==conn then S.activeConn=nil end
+				S.isTeleporting=false
+				S.lastTeleportTime=os.clock()
+				if onComplete then onComplete() end
+			end
+		end)
+		S.activeConn=conn
+		return
+	end
+
+	-- ═══ 以下 visible パス ═══
+	local startPos = root.Position
+	local totalLen = (targetPos - startPos).Magnitude
+	if totalLen < 0.01 then
+		F.doInstantTeleport(char, root, targetPos)
+		S.isTeleporting=false
+		S.lastTeleportTime=os.clock()
+		F.restoreStates(humanoid)
+		if onComplete then onComplete() end
+		return
+	end
+
+	local ARC_ALTITUDE = CONST.TWEEN_ARC_ALTITUDE
+	local duration = math.max(0.05, totalLen/math.max(1, speed))
+	local startTime = os.clock()
+	local lookDir = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+	if lookDir.Magnitude < 0.001 then lookDir = Vector3.new(0, 0, -1) end
+	lookDir = lookDir.Unit
+
+	local useBypass = S.bypassModeEnabled
+	local bypassOffset = CONST.BYPASS_GLITCH_OFFSET
+
+	-- ★ Bypass ON なら開始時に地下へ潜る
+	if useBypass then
+		root.CFrame = CFrame.new(startPos + bypassOffset)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		RunService.Heartbeat:Wait()
+		if player.Character ~= char then
+			S.isTeleporting = false
+			if onComplete then onComplete() end
+			return
+		end
+	else
+		F.doBypassGlitch(char, root)  -- no-op
+	end
+
+	-- ★ Bypass 時は地下直線、通常時は従来のアーチ軌道
+	local function positionAtAlpha(alpha)
+		local x = startPos.X + (targetPos.X - startPos.X) * alpha
+		local z = startPos.Z + (targetPos.Z - startPos.Z) * alpha
+		local y
+		if useBypass then
+			-- 地下に埋まったまま水平移動（Y は startPos 基準 + bypassOffset）
+			y = startPos.Y + bypassOffset.Y
+		else
+			if alpha <= 0.5 then
+				local t = alpha * 2
+				y = startPos.Y + (ARC_ALTITUDE - startPos.Y) * t
+			else
+				local t = (alpha - 0.5) * 2
+				y = ARC_ALTITUDE + (targetPos.Y - ARC_ALTITUDE) * t
+			end
+		end
+		return Vector3.new(x, y, z)
+	end
+
+	local conn
+	conn = RunService.Heartbeat:Connect(function()
+		if not player.Character or player.Character ~= char then
+			conn:Disconnect(); S.activeConn=nil; S.isTeleporting=false; return
+		end
+		local elapsed = os.clock() - startTime
+		local alpha = math.clamp(elapsed/duration, 0, 1)
+		local eased = alpha*alpha*(3-2*alpha)
+		local currentPos = positionAtAlpha(eased)
+		root.CFrame = CFrame.new(currentPos, currentPos+lookDir)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		if alpha >= 1 then
+			conn:Disconnect()
+			S.activeConn = nil
+
+			-- ★ Bypass 時は地下のまま目的地に到着 → 地上へ浮上
+			if useBypass then
+				root.CFrame = CFrame.new(targetPos + bypassOffset)
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+				RunService.Heartbeat:Wait()
+				if player.Character ~= char then
+					S.isTeleporting = false
+					if onComplete then onComplete() end
+					return
+				end
+			end
+
+			root.CFrame = CFrame.new(targetPos, targetPos+lookDir)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+			S.isTeleporting = false
+			S.lastTeleportTime = os.clock()
+			F.gradualSnapToGround(char, root, targetPos.Y)
+			task.wait(0.02)
+			F.restoreStates(humanoid)
+			local finalPos = root.Position
+			F.setStatus(("到着: (%.0f, %.0f, %.0f)"):format(finalPos.X, finalPos.Y, finalPos.Z), Color3.fromRGB(100,220,120))
+			if onComplete then onComplete() end
+		end
+	end)
+	S.activeConn = conn
+end
+
+function F.instantSteal()
+	local char=player.Character
+	if not char then F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100)); return end
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	local root=char:FindFirstChild("HumanoidRootPart")
+	if not humanoid or humanoid.Health<=0 or not root then F.setStatus("移動できません",Color3.fromRGB(255,100,100)); return end
+	if S.isTeleporting and (os.clock()-S.lastTeleportTime)>CONST.TELEPORT_STUCK_TIMEOUT then
+		F.cancelActive()
+	end
+	local tpTargetPos=S.respawnTPPosition
+	if not tpTargetPos then
+		F.setStatus("リスポーン位置未取得",Color3.fromRGB(255,200,100))
+		return
+	end
+	local targetPrompt=nil
+	local targetPromptPos=nil
+	if S.selectedTargetUid then
+		for _,item in ipairs(F.getAllStealPrompts()) do
+			if item.uid==S.selectedTargetUid then targetPrompt=item.prompt; targetPromptPos=item.pos; break end
+		end
+		if not targetPrompt then F.setStatus("Targetが見つかりません",Color3.fromRGB(255,200,100)); return end
+	else
+		local myPos=F.getEffectivePosition()
+		local bestDist=math.huge
+		for _,item in ipairs(F.getAllStealPrompts()) do
+			local d=(item.pos-myPos).Magnitude
+			if d<bestDist then bestDist=d; targetPrompt=item.prompt; targetPromptPos=item.pos end
+		end
+		if not targetPrompt then F.setStatus("盗み対象が見つかりません",Color3.fromRGB(255,200,100)); return end
+	end
+	local now=os.clock()
+	if now-S.lastTeleportTime<CONST.COOLDOWN then F.setStatus("クールダウン中...",Color3.fromRGB(255,200,100)); return end
+	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
+	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
+	F.setStatus("Insta Steal: 盗み実行中...",Color3.fromRGB(0,180,255))
+
+	local resolvedPos=F.resolveTargetPosition(tpTargetPos)
+	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
+	S.isTeleporting=true
+
+	local function doAutoReturnIfNeeded()
+		if not S.autoReturnEnabled then
+			S.isTeleporting=false
+			S.lastTeleportTime=os.clock()
+			return
+		end
+		task.spawn(function()
+			task.wait(CONST.AUTO_RETURN_DELAY)
+			if player.Character~=char then S.isTeleporting=false; S.lastTeleportTime=os.clock(); return end
+			if S.currentMode=="Tween" then
+				F.setStatus("Auto Return (Tween)...",Color3.fromRGB(180,140,255))
+				F.doTweenTeleport(char,root,originPos,S.currentSpeed,function()
+					F.setStatus("Auto Return 完了 (Tween)",Color3.fromRGB(180,140,255))
+					S.isTeleporting=false; S.lastTeleportTime=os.clock()
+				end)
+			else
+				F.setStatus("Auto Return (Instant)...",Color3.fromRGB(180,140,255))
+				F.doInstantTeleport(char,root,originPos)
+				F.setStatus("Auto Return 完了 (Instant)",Color3.fromRGB(180,140,255))
+				S.isTeleporting=false; S.lastTeleportTime=os.clock()
+			end
+		end)
+	end
+
+	if S.currentMode=="Instant" then
+		F.doInstantTeleport(char,root,resolvedPos)
+		task.wait(0.05)
+		if player.Character~=char then S.isTeleporting=false; return end
+		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
+		S.isTeleporting=false
+		S.lastTeleportTime=os.clock()
+		F.setStatus("Insta Steal 完了 (Instant) → リスポーン位置へ移動",Color3.fromRGB(100,220,120))
+		doAutoReturnIfNeeded()
+	else
+		F.doTweenTeleport(char,root,resolvedPos,S.currentSpeed,function()
+			if player.Character==char then
+				F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
+			end
+			doAutoReturnIfNeeded()
+		end)
+	end
+end
+
+function F.forwardTeleport()
+	local now=os.clock()
+	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
+	if now-S.lastTeleportTime<CONST.COOLDOWN then F.setStatus("クールダウン中...",Color3.fromRGB(255,200,100)); return end
+	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
+	local char=player.Character
+	if not char then F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100)); return end
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	local root=char:FindFirstChild("HumanoidRootPart")
+	if not humanoid or humanoid.Health<=0 or not root then F.setStatus("移動できません",Color3.fromRGB(255,100,100)); return end
+	local camera=workspace.CurrentCamera
+	local forward
+	if camera then
+		local camLook=camera.CFrame.LookVector
+		forward=Vector3.new(camLook.X,0,camLook.Z)
+	else
+		local look=root.CFrame.LookVector
+		forward=Vector3.new(look.X,0,look.Z)
+	end
+	if forward.Magnitude<0.001 then forward=Vector3.new(0,0,-1) end
+	forward=forward.Unit
+	local basePos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
+	local targetPos=basePos+forward*FORWARD_TP_DISTANCE
+	S.isTeleporting=true
+	F.doInstantTeleport(char,root,targetPos)
+	S.isTeleporting=false
+	S.lastTeleportTime=os.clock()
+	F.setStatus(("Forward TP: %.0f studs"):format(FORWARD_TP_DISTANCE),Color3.fromRGB(0,180,255))
+end
+
+function F.instantReset()
+	local char=player.Character
+	if not char then F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100)); return end
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	if not humanoid then F.setStatus("Humanoidが見つかりません",Color3.fromRGB(255,100,100)); return end
+	F.setStatus("Instant Reset: リスポーン中...",Color3.fromRGB(200,60,60))
+	pcall(function() humanoid.Health=0 end)
+end
+
+function F.saveRespawnTPPosition(char)
+	if S.respawnTPLocked then return end
+	task.spawn(function()
+		task.wait(0.3)
+		if player.Character~=char then return end
+		if S.respawnTPLocked then return end
+		local stableCount=0
+		local lastPos=nil
+		local startWait=os.clock()
+		while os.clock()-startWait<2.0 do
+			if player.Character~=char then return end
+			local root=char:FindFirstChild("HumanoidRootPart")
+			local humanoid=char:FindFirstChildOfClass("Humanoid")
+			if root and humanoid and humanoid.Health>0 then
+				local p=root.Position
+				if lastPos and (p-lastPos).Magnitude<0.5 then
+					stableCount+=1
+					if stableCount>=3 then
+						local resolved=F.resolveTargetPosition(p)
+						S.respawnTPPosition=resolved
+						S.respawnTPLocked=true
+						F.setStatus(("リスポーン位置を保存: (%.0f, %.0f, %.0f)"):format(resolved.X,resolved.Y,resolved.Z),Color3.fromRGB(100,220,120))
+						return
+					end
+				else
+					stableCount=0
+				end
+				lastPos=p
+			end
+			task.wait(0.1)
+		end
+		if player.Character==char and not S.respawnTPLocked then
+			local root=char:FindFirstChild("HumanoidRootPart")
+			if root then
+				local resolved=F.resolveTargetPosition(root.Position)
+				S.respawnTPPosition=resolved
+				S.respawnTPLocked=true
+				F.setStatus(("リスポーン位置を保存(タイムアウト): (%.0f, %.0f, %.0f)"):format(resolved.X,resolved.Y,resolved.Z),Color3.fromRGB(100,220,120))
+			end
+		end
+	end)
+end
+
+function F.initialRespawnOnce()
+	if S.didInitialRespawn then return end
+	S.didInitialRespawn=true
+	local char=player.Character
+	if not char then return end
+	local humanoid=char:FindFirstChildOfClass("Humanoid")
+	if not humanoid then return end
+	F.setStatus("初回リスポーン中...",Color3.fromRGB(255,200,100))
+	pcall(function() humanoid.Health=0 end)
+end
+
+-- ===== UI init =====
+F.refreshToggles()
+F.updateModeButtons()
+F.updateGrabModeButtons()
+F.updateTweenSliderUI(S.currentSpeed)
+F.updateWsSliderUI(S.currentWalkSpeed)
+F.updateGrabRadiusUI(S.currentGrabRadius)
+F.startWalkSpeedLoop()
+F.applyWalkSpeedNow()
+F.setupToolHook()
+if M.switchTab then M.switchTab("Steal") end
+print("[Mrox P2] UI initialized")
+
+F.setupDrag(UI.minimizedFrame,UI.minimizedFrame,function() return UI.minimizedFrame end)
+F.setupDrag(UI.minimizedFrame,UI.mroxBtn,function() return UI.minimizedFrame end)
+F.setupDrag(UI.titleBar,UI.titleBar,function() return UI.mainFrame end)
+F.setupDrag(UI.grabWindow,UI.grabTitleBar,function() return UI.grabWindow end)
+
+if UI.mroxBtn then
+	UI.mroxBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			if S.isMinimized and not S.minMoved then
+				UI.mainFrame.Visible=true
+				UI.minimizedFrame.Visible=false
+				S.isMinimized=false
+			end
+		end)
+	end)
+end
+if UI.minimizeBtn then
+	UI.minimizeBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			if not S.isMinimized then
+				UI.mainFrame.Visible=false
+				UI.minimizedFrame.Visible=true
+				S.isMinimized=true
+			end
+		end)
+	end)
+end
+
+if UI.tweenBtn then
+	UI.tweenBtn.MouseButton1Click:Connect(function()
+		pcall(function() S.currentMode="Tween"; F.updateModeButtons(); F.persistConfig() end)
+	end)
+end
+if UI.instantBtn then
+	UI.instantBtn.MouseButton1Click:Connect(function()
+		pcall(function() S.currentMode="Instant"; F.updateModeButtons(); F.persistConfig() end)
+	end)
+end
+if UI.teleportBtn then
+	UI.teleportBtn.MouseButton1Click:Connect(function() pcall(function() F.instantSteal() end) end)
+end
+if UI.forwardTPBtn then
+	UI.forwardTPBtn.MouseButton1Click:Connect(function() pcall(function() F.forwardTeleport() end) end)
+end
+if UI.instantResetBtn then
+	UI.instantResetBtn.MouseButton1Click:Connect(function() pcall(function() F.instantReset() end) end)
+end
+if UI.autoReturnBtn then
+	UI.autoReturnBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			S.autoReturnEnabled=not S.autoReturnEnabled
+			F.refreshToggles(); F.persistConfig()
+			F.setStatus(S.autoReturnEnabled and "Auto Return ON" or "Auto Return OFF",Color3.fromRGB(180,140,255))
+		end)
+	end)
+end
+if UI.bypassModeBtn then
+	UI.bypassModeBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.setBypassMode(not S.bypassModeEnabled) end)
+	end)
+end
+if UI.autoStealAllBtn then
+	UI.autoStealAllBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			if S.autoStealAllEnabled or S.autoStealAllActive then
+				F.setAutoStealAll(false)
+			else
+				F.setAutoStealAll(true)
+			end
+		end)
+	end)
+end
+if UI.noclipBtn then
+	UI.noclipBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			F.setNoclip(not S.noclipEnabled)
+			F.setStatus(S.noclipEnabled and "Noclip ON" or "Noclip OFF",Color3.fromRGB(0,220,140))
+		end)
+	end)
+end
+if UI.infiniteJumpBtn then
+	UI.infiniteJumpBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			F.setInfiniteJump(not S.infiniteJumpEnabled)
+			F.setStatus(S.infiniteJumpEnabled and "Infinite Jump ON" or "Infinite Jump OFF",Color3.fromRGB(0,220,140))
+		end)
+	end)
+end
+if UI.noGravityBtn then
+	UI.noGravityBtn.MouseButton1Click:Connect(function() pcall(function() F.setNoGravity(not S.noGravityEnabled) end) end)
+end
+if UI.invisibleBtn then
+	UI.invisibleBtn.MouseButton1Click:Connect(function() pcall(function() F.setInvisible(not S.invisibleEnabled) end) end)
+end
+if UI.autoGrabBtn then
+	UI.autoGrabBtn.MouseButton1Click:Connect(function() pcall(function() F.setAutoGrab(not S.autoGrabEnabled) end) end)
+end
+if UI.optimizerBtn then
+	UI.optimizerBtn.MouseButton1Click:Connect(function() pcall(function() F.cycleOptimizer() end) end)
+end
+if UI.unwalkBtn then
+	UI.unwalkBtn.MouseButton1Click:Connect(function() pcall(function() F.setUnWalk(not S.unwalkEnabled) end) end)
+end
+if UI.openGrabWindowBtn then
+	UI.openGrabWindowBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			UI.grabWindow.Visible=not UI.grabWindow.Visible
+			if UI.grabWindow.Visible then F.refreshTargetList() end
+		end)
+	end)
+end
+if UI.resetConfigBtn then
+	UI.resetConfigBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			if HAS_FS then
+				pcall(function()
+					local path=F.getConfigPath()
+					if delfile and isfile and isfile(path) then delfile(path) end
+				end)
+			end
+			_G["MroxSABM_memoryConfig"]=nil
+			S.currentMode=CFG.currentMode
+			S.currentSpeed=CFG.currentSpeed
+			S.autoReturnEnabled=CFG.autoReturnEnabled
+			S.bypassModeEnabled=CFG.bypassModeEnabled or false
+			S.autoStealAllEnabled=false
+			S.autoStealAllActive=false
+			S.autoStealAllCancelled=true
+			F.autoGrabClearState()
+			S.noclipEnabled=false
+			S.infiniteJumpEnabled=false
+			S.noGravityEnabled=false
+			S.invisibleEnabled=false
+			S.autoGrabEnabled=false
+			S.unwalkEnabled=false
+			S.currentWalkSpeed=CFG.currentWalkSpeed
+			S.currentGrabRadius=CFG.currentGrabRadius
+			S.grabMode=CFG.grabMode
+			S.selectedTargetUid=nil
+			CONST.INSTANT_HOLD_TIME=CFG.INSTANT_HOLD_TIME
+			CONST.AUTO_RETURN_DELAY=CFG.AUTO_RETURN_DELAY
+			SAVED.INSTANT_HOLD_TIME=CFG.INSTANT_HOLD_TIME
+			SAVED.AUTO_RETURN_DELAY=CFG.AUTO_RETURN_DELAY
+			F.setOptimizerLevel(0)
+			F.updateModeButtons(); F.refreshToggles()
+			F.updateTweenSliderUI(S.currentSpeed)
+			F.updateWsSliderUI(S.currentWalkSpeed)
+			F.updateGrabRadiusUI(S.currentGrabRadius)
+			F.updateGrabModeButtons()
+			if UI.targetDisplayLabel then
+				UI.targetDisplayLabel.Text="Target: (未選択)"
+				UI.targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
+			end
+			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","noGravityConn","noGravityJumpRequestConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn"}) do
+				if S[connName] then S[connName]:Disconnect(); S[connName]=nil end
+			end
+			F.unloadInvisibleAnimations()
+			F.destroyGhost()
+			if player.Character then
+				F.setCharacterSurfaceVisible(player.Character, true)
+				F.restoreRealCharacter(player.Character)
+				local h=player.Character:FindFirstChildOfClass("Humanoid")
+				if h then
+					h.CameraOffset=Vector3.new(0,0,0)
+					if S.invisibleSavedMaxHealth then
+						h.MaxHealth=S.invisibleSavedMaxHealth
+						if h.Health>h.MaxHealth then h.Health=h.MaxHealth end
+						S.invisibleSavedMaxHealth=nil
+					end
+				end
+			end
+			F.restoreUnWalkNow()
+			F.applyWalkSpeedNow()
+			S.invisibleSuspend=false
+			S.invisibleSurfacePos=nil
+			S.surfaceForTool=false
+			S._wasSurfaceForTool=false
+			F.setStatus("Config Reset",Color3.fromRGB(255,150,150))
+		end)
+	end)
+end
+if UI.grabModeAllBtn then
+	UI.grabModeAllBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			S.grabMode="All"; F.updateGrabModeButtons(); F.persistConfig()
+			if S.autoGrabEnabled then F.setAutoGrab(true) end
+			F.setStatus("Grab Mode: All",Color3.fromRGB(100,220,120))
+		end)
+	end)
+end
+if UI.grabModeTargetBtn then
+	UI.grabModeTargetBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			S.grabMode="Target"; F.updateGrabModeButtons(); F.persistConfig()
+			if S.autoGrabEnabled then F.setAutoGrab(true) end
+			F.setStatus("Grab Mode: Target",Color3.fromRGB(255,150,200))
+		end)
+	end)
+end
+if UI.scanTargetsBtn then
+	UI.scanTargetsBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			F.refreshTargetList()
+			F.setStatus(("Scanned: %d targets"):format(#S.detectedTargets),Color3.fromRGB(0,180,255))
+		end)
+	end)
+end
+if UI.clearTargetBtn then
+	UI.clearTargetBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			S.selectedTargetUid=nil
+			if UI.targetDisplayLabel then
+				UI.targetDisplayLabel.Text="Target: (未選択)"
+				UI.targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
+			end
+			F.refreshTargetList(); F.persistConfig()
+			F.setStatus("Target クリア",Color3.fromRGB(180,180,190))
+		end)
+	end)
+end
+
+print("[Mrox P2] button connections done")
+
+if UI.tweenSlider then
+	local tweenDragging=false
+	local function updateTweenFromX(absX)
+		local barAbs=UI.tweenSlider.bar.AbsolutePosition
+		local barW=UI.tweenSlider.bar.AbsoluteSize.X
+		local f=math.clamp((absX-barAbs.X)/math.max(1,barW),0,1)
+		S.currentSpeed=F.fractionToSpeed(f)
+		F.updateTweenSliderUI(S.currentSpeed)
+	end
+	UI.tweenSlider.bar.InputBegan:Connect(function(input)
+		if F.isPressInput(input) then tweenDragging=true; updateTweenFromX(F.inputVec(input).X) end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not tweenDragging or not F.isMoveInput(input) then return end
+		updateTweenFromX(F.inputVec(input).X)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if F.isPressInput(input) then
+			if tweenDragging then F.persistConfig() end
+			tweenDragging=false
+		end
+	end)
+end
+
+if UI.wsSlider then
+	local wsDragging=false
+	local function updateWsFromX(absX)
+		local barAbs=UI.wsSlider.bar.AbsolutePosition
+		local barW=UI.wsSlider.bar.AbsoluteSize.X
+		local f=math.clamp((absX-barAbs.X)/math.max(1,barW),0,1)
+		S.currentWalkSpeed=F.fractionToWs(f)
+		F.updateWsSliderUI(S.currentWalkSpeed)
+		F.applyWalkSpeedNow()
+	end
+	UI.wsSlider.bar.InputBegan:Connect(function(input)
+		if F.isPressInput(input) then wsDragging=true; updateWsFromX(F.inputVec(input).X) end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not wsDragging or not F.isMoveInput(input) then return end
+		updateWsFromX(F.inputVec(input).X)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if F.isPressInput(input) then
+			if wsDragging then F.persistConfig() end
+			wsDragging=false
+		end
+	end)
+end
+
+if UI.grabRadiusSlider then
+	local grDragging=false
+	local function updateGrFromX(absX)
+		local barAbs=UI.grabRadiusSlider.bar.AbsolutePosition
+		local barW=UI.grabRadiusSlider.bar.AbsoluteSize.X
+		local f=math.clamp((absX-barAbs.X)/math.max(1,barW),0,1)
+		S.currentGrabRadius=F.fractionToRadius(f)
+		F.updateGrabRadiusUI(S.currentGrabRadius)
+	end
+	UI.grabRadiusSlider.bar.InputBegan:Connect(function(input)
+		if F.isPressInput(input) then grDragging=true; updateGrFromX(F.inputVec(input).X) end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not grDragging or not F.isMoveInput(input) then return end
+		updateGrFromX(F.inputVec(input).X)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if F.isPressInput(input) then
+			if grDragging then F.persistConfig() end
+			grDragging=false
+		end
+	end)
+end
+
+pcall(function()
+	player.CharacterAdded:Connect(function(char)
+		local wasInvisible=S.invisibleEnabled
+		F.cancelActive()
+		S.lastTeleportTime=0
+		S.respawnTPLocked=false
+		S.respawnTPPosition=nil
+		S.invisibleVirtualPos=nil
+		S.invisibleVirtualVelY=0
+		S.invisibleSuspend=false
+		S.invisibleSurfacePos=nil
+		S.surfaceForTool=false
+		S._wasSurfaceForTool=false
+		S.bypassInProgress=false
+		S.lastValidGroundY=nil
+		S.autoStealAllEnabled=false
+		S.autoStealAllCancelled=true
+		F.autoGrabClearState()
+		if S.invisibleHeartbeatConn then S.invisibleHeartbeatConn:Disconnect(); S.invisibleHeartbeatConn=nil end
+		if S.invisibleJumpConn then S.invisibleJumpConn:Disconnect(); S.invisibleJumpConn=nil end
+		F.unloadInvisibleAnimations()
+		F.destroyGhost()
+		S.invisibleSavedPartProps={}
+		if S.noGravityEnabled then
+			task.wait(0.2)
+			local humanoid=char:FindFirstChildOfClass("Humanoid")
+			if humanoid then
+				humanoid.MaxHealth=1e9
+				humanoid.Health=humanoid.MaxHealth
+				F.disableDangerStates(humanoid)
+			end
+		end
+		if S.unwalkEnabled then
+			task.wait(0.1)
+			F.applyUnWalkNow()
+		end
+		if wasInvisible then
+			task.spawn(function()
+				for i=1,10 do
+					task.wait(0.3)
+					if player.Character~=char then return end
+					if not S.invisibleEnabled then return end
+					local root=char:FindFirstChild("HumanoidRootPart")
+					local humanoid=char:FindFirstChildOfClass("Humanoid")
+					if root and humanoid and humanoid.Health>0 then
+						F.setInvisible(false)
+						F.setInvisible(true)
+						return
+					end
+				end
+			end)
+		end
+		F.saveRespawnTPPosition(char)
+	end)
+	if player.Character then
+		F.saveRespawnTPPosition(player.Character)
+	end
+end)
+
+pcall(function()
+	if S.noclipEnabled then task.spawn(function() task.wait(1); F.setNoclip(true) end) end
+	if S.infiniteJumpEnabled then task.spawn(function() task.wait(1); F.setInfiniteJump(true) end) end
+	if S.noGravityEnabled then task.spawn(function() task.wait(1); F.setNoGravity(true) end) end
+	if S.invisibleEnabled then task.spawn(function() task.wait(1); F.setInvisible(true) end) end
+	if S.autoGrabEnabled then task.spawn(function() task.wait(1); F.setAutoGrab(true) end) end
+	if S.unwalkEnabled then task.spawn(function() task.wait(1); F.setUnWalk(true) end) end
+	if S.optimizerEnabled and S.optimizerLevel>0 then
+		task.spawn(function() task.wait(1); F.setOptimizerLevel(S.optimizerLevel) end)
+	end
+	F.updateModeButtons(); F.refreshToggles()
+	F.updateTweenSliderUI(S.currentSpeed)
+	F.updateWsSliderUI(S.currentWalkSpeed)
+	F.updateGrabRadiusUI(S.currentGrabRadius)
+	F.updateGrabModeButtons()
+	F.applyWalkSpeedNow()
+end)
+
+task.spawn(function()
+	task.wait(1)
+	if not S.didInitialRespawn then F.initialRespawnOnce() end
+end)
+
+task.spawn(function()
+	task.wait(0.5)
+	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
+	F.setStatus(("Mrox SABM 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+end)
+
+print("[Mrox P2] all done")
+end -- end PART 2
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- PART 3 : Lagger + Semi TP Walk
+-- ═══════════════════════════════════════════════════════════════════════════
+do
+print("[Mrox P3] start")
+
+local M = _G.MROX
+if not M or not M.lagSwitchBtn then
+	warn("[Mrox P3] MROX not ready")
+	return
+end
+
+local RunService        = M.RunService
+local UserInputService  = M.UserInputService
+local ReplicatedStorage = M.ReplicatedStorage
+local player            = M.player
+
+local UI = {
+	lagSwitchBtn      = M.lagSwitchBtn,
+	lagMethodBtn      = M.lagMethodBtn,
+	semiTPWalkBtn     = M.semiTPWalkBtn,
+	lagStrengthSlider = M.lagStrengthSlider,
+	tpWalkSpeedSlider = M.tpWalkSpeedSlider,
+	statusLabel       = M.statusLabel,
+}
+
+local SAVED             = M.SAVED_CONFIG
+local CFG               = M.DEFAULT_CONFIG
+local HAS_FS            = M.HAS_FILESYSTEM
+local getConfigPath     = M.getConfigPath
+local LAG_STRENGTH_MIN  = M.LAG_STRENGTH_MIN
+local LAG_STRENGTH_MAX  = M.LAG_STRENGTH_MAX
+local TP_WALK_SPEED_MIN = M.TP_WALK_SPEED_MIN
+local TP_WALK_SPEED_MAX = M.TP_WALK_SPEED_MAX
+local BTN_OFF           = M.BTN_OFF_COLOR
+local BTN_ON            = M.BTN_ON_COLOR
+
+local LAG_METHODS = { "Packet", "Burst", "Heavy" }
+
+local S = {
+	lagEnabled        = SAVED.lagSwitchEnabled or false,
+	lagThread         = nil,
+	lagEvent          = nil,
+	lagEventPath      = nil,
+	lagIntensity      = SAVED.lagStrength or 16000,
+	lagMethod         = SAVED.lagMethod or "Packet",
+	semiTPWalkEnabled = SAVED.semiTPWalkEnabled or false,
+	semiTPWalkConn    = nil,
+	tpWalkSpeed       = SAVED.semiTPWalkSpeed or 50,
+}
+
+local F = {}
+
+function F.setStatus(text, color)
+	if UI.statusLabel then
+		UI.statusLabel.Text = text
+		UI.statusLabel.TextColor3 = color or Color3.fromRGB(180,180,190)
+	end
+end
+
+function F.saveConfig()
+	SAVED.lagSwitchEnabled   = S.lagEnabled
+	SAVED.lagStrength        = S.lagIntensity
+	SAVED.lagMethod          = S.lagMethod
+	SAVED.semiTPWalkEnabled  = S.semiTPWalkEnabled
+	SAVED.semiTPWalkSpeed    = S.tpWalkSpeed
+	if HAS_FS then
+		pcall(function()
+			local content
+			if typeof(encodeJSON) == "function" then
+				content = encodeJSON(SAVED)
+			else
+				content = "{\n"
+				for k,v in pairs(SAVED) do
+					if type(v) == "string" then
+						content ..= ('  "%s": "%s",\n'):format(tostring(k), tostring(v))
+					elseif type(v) == "number" then
+						content ..= ('  "%s": %s,\n'):format(tostring(k), tostring(v))
+					elseif type(v) == "boolean" then
+						content ..= ('  "%s": %s,\n'):format(tostring(k), tostring(v))
+					end
+				end
+				content ..= "}\n"
+			end
+			writefile(getConfigPath(), content)
+		end)
+	else
+		_G["MroxSABM_memoryConfig"] = SAVED
+	end
+end
+
+function F.lagStrengthToFraction(s: number): number
+	return math.clamp((s - LAG_STRENGTH_MIN) / (LAG_STRENGTH_MAX - LAG_STRENGTH_MIN), 0, 1)
+end
+function F.fractionToLagStrength(f: number): number
+	return math.floor(LAG_STRENGTH_MIN + f * (LAG_STRENGTH_MAX - LAG_STRENGTH_MIN) + 0.5)
+end
+function F.updateLagStrengthUI(v: number)
+	if not UI.lagStrengthSlider then return end
+	local f = F.lagStrengthToFraction(v)
+	UI.lagStrengthSlider.fill.Size = UDim2.new(f, 0, 1, 0)
+	UI.lagStrengthSlider.knob.Position = UDim2.new(f, 0, 0.5, 0)
+	UI.lagStrengthSlider.title.Text = ("Power: %d"):format(v)
+	UI.lagStrengthSlider.valLabel.Text = tostring(v)
+end
+
+function F.tpSpeedToFraction(s: number): number
+	return math.clamp((s - TP_WALK_SPEED_MIN) / (TP_WALK_SPEED_MAX - TP_WALK_SPEED_MIN), 0, 1)
+end
+function F.fractionToTPSpeed(f: number): number
+	return math.floor(TP_WALK_SPEED_MIN + f * (TP_WALK_SPEED_MAX - TP_WALK_SPEED_MIN) + 0.5)
+end
+function F.updateTPSpeedUI(v: number)
+	if not UI.tpWalkSpeedSlider then return end
+	local f = F.tpSpeedToFraction(v)
+	UI.tpWalkSpeedSlider.fill.Size = UDim2.new(f, 0, 1, 0)
+	UI.tpWalkSpeedSlider.knob.Position = UDim2.new(f, 0, 0.5, 0)
+	UI.tpWalkSpeedSlider.title.Text = ("TP Walk: %d"):format(v)
+	UI.tpWalkSpeedSlider.valLabel.Text = tostring(v)
+end
+
+function F.updateButtons()
+	if UI.lagSwitchBtn then
+		UI.lagSwitchBtn.Text = "Lag: " .. (S.lagEnabled and "ON" or "OFF")
+		UI.lagSwitchBtn.BackgroundColor3 = S.lagEnabled and Color3.fromRGB(180,60,220) or BTN_OFF
+	end
+	if UI.lagMethodBtn then
+		UI.lagMethodBtn.Text = "Method: " .. S.lagMethod
+	end
+	if UI.semiTPWalkBtn then
+		UI.semiTPWalkBtn.Text = "Semi TP: " .. (S.semiTPWalkEnabled and "ON" or "OFF")
+		UI.semiTPWalkBtn.BackgroundColor3 = S.semiTPWalkEnabled and BTN_ON or BTN_OFF
+	end
+end
+
+function F.resolveLagEvent()
+	local event, eventPath = nil, nil
+	pcall(function()
+		local packages = ReplicatedStorage:FindFirstChild("Packages")
+		if packages then
+			local net = packages:FindFirstChild("Net")
+			if net then
+				local children = net:GetChildren()
+				if children[230] and children[230]:IsA("RemoteEvent") then
+					event = children[230]
+					eventPath = "Packages.Net[230]"
+				end
+				if not event then
+					for i = 1, #children do
+						if children[i]:IsA("RemoteEvent") then
+							event = children[i]
+							eventPath = "Packages.Net[" .. i .. "]"
+							break
+						end
+					end
+				end
+			end
+		end
+	end)
+	if not event then
+		for _, folderName in ipairs({ "Net", "Remotes", "Events", "RemoteEvents" }) do
+			pcall(function()
+				local folder = ReplicatedStorage:FindFirstChild(folderName)
+				if folder then
+					for _, child in ipairs(folder:GetChildren()) do
+						if child:IsA("RemoteEvent") then
+							event = child
+							eventPath = folderName .. "." .. child.Name
+							return
+						end
+					end
+				end
+			end)
+			if event then break end
+		end
+	end
+	return event, eventPath
+end
+
+function F.startLagging()
+	if S.lagEnabled then return end
+	if not S.lagEvent then
+		S.lagEvent, S.lagEventPath = F.resolveLagEvent()
+	end
+	if not S.lagEvent then
+		F.setStatus("Lag event not found (Packages.Net 等を確認)", Color3.fromRGB(255,100,100))
+		return
+	end
+	S.lagEnabled = true
+	F.updateButtons()
+	local event = S.lagEvent
+	local method = S.lagMethod
+	local intensity = S.lagIntensity
+
+	S.lagThread = task.spawn(function()
+		if method == "Packet" then
+			local payload = table.create(intensity, function() end)
+			while S.lagEnabled do
+				for _ = 1, 3 do
+					pcall(function() event:FireServer(payload) end)
+				end
+				task.wait(0.01)
+			end
+		elseif method == "Burst" then
+			local payload = table.create(math.max(1, math.floor(intensity/2)), function() end)
+			while S.lagEnabled do
+				for _ = 1, 5 do
+					pcall(function() event:FireServer(payload) end)
+				end
+				task.wait(0.005)
+			end
+		elseif method == "Heavy" then
+			local payload = table.create(intensity * 2, function() end)
+			while S.lagEnabled do
+				pcall(function() event:FireServer(payload) end)
+				task.wait(0.02)
+			end
+		end
+	end)
+	F.setStatus(("Lag ON (%s, %d)"):format(method, intensity), Color3.fromRGB(220,100,255))
+end
+
+function F.stopLagging()
+	S.lagEnabled = false
+	if S.lagThread then
+		pcall(task.cancel, S.lagThread)
+		S.lagThread = nil
+	end
+	F.updateButtons()
+	F.setStatus("Lag OFF", Color3.fromRGB(180,180,190))
+end
+
+function F.setLagging(enabled: boolean)
+	if enabled then F.startLagging() else F.stopLagging() end
+end
+
+function F.cycleLagMethod()
+	local idx = 1
+	for i, m in ipairs(LAG_METHODS) do
+		if m == S.lagMethod then idx = i; break end
+	end
+	S.lagMethod = LAG_METHODS[(idx % #LAG_METHODS) + 1]
+	F.updateButtons()
+	F.saveConfig()
+	if S.lagEnabled then
+		F.stopLagging()
+		task.wait(0.05)
+		F.startLagging()
+	end
+	F.setStatus("Lag Method: " .. S.lagMethod, Color3.fromRGB(220,100,255))
+end
+
+function F.setSemiTPWalk(enabled: boolean)
+	S.semiTPWalkEnabled = enabled
+	F.updateButtons()
+	F.saveConfig()
+	if S.semiTPWalkConn then
+		S.semiTPWalkConn:Disconnect()
+		S.semiTPWalkConn = nil
+	end
+	if enabled then
+		local lastTime = os.clock()
+		S.semiTPWalkConn = RunService.Heartbeat:Connect(function()
+			if not S.semiTPWalkEnabled then return end
+			local char = player.Character
+			if not char then return end
+			local humanoid = char:FindFirstChildOfClass("Humanoid")
+			if not humanoid then return end
+			local now = os.clock()
+			local dt = math.min(now - lastTime, 0.1)
+			lastTime = now
+
+			local moveDir = humanoid.MoveDirection
+			if moveDir.Magnitude < 0.1 then return end
+			local horiz = Vector3.new(moveDir.X, 0, moveDir.Z)
+			if horiz.Magnitude < 0.01 then return end
+			horiz = horiz.Unit
+
+			local step = S.tpWalkSpeed * dt
+
+			local root = char:FindFirstChild("HumanoidRootPart")
+			if not root then return end
+
+			local newPos = root.Position + horiz * step
+			local lookDir = root.CFrame.LookVector
+			root.CFrame = CFrame.new(newPos, newPos + lookDir)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end)
+		F.setStatus("Semi TP Walk ON (Invisible OFF推奨)", Color3.fromRGB(100,220,255))
+	else
+		F.setStatus("Semi TP Walk OFF", Color3.fromRGB(180,180,190))
+	end
+end
+
+local function inputVec(input): Vector2
+	if input.UserInputType == Enum.UserInputType.Touch then
+		return Vector2.new(input.Position.X, input.Position.Y)
+	end
+	local ml = UserInputService:GetMouseLocation()
+	return Vector2.new(ml.X, ml.Y)
+end
+local function isPressInput(input): boolean
+	return input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.UserInputType == Enum.UserInputType.Touch
+end
+local function isMoveInput(input): boolean
+	return input.UserInputType == Enum.UserInputType.MouseMovement
+		or input.UserInputType == Enum.UserInputType.Touch
+end
+
+if UI.lagSwitchBtn then
+	UI.lagSwitchBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			F.setLagging(not S.lagEnabled)
+			F.saveConfig()
+		end)
+	end)
+end
+
+if UI.lagMethodBtn then
+	UI.lagMethodBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.cycleLagMethod() end)
+	end)
+end
+
+if UI.semiTPWalkBtn then
+	UI.semiTPWalkBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.setSemiTPWalk(not S.semiTPWalkEnabled) end)
+	end)
+end
+
+if UI.lagStrengthSlider then
+	local dragging = false
+	local function updateFromX(absX: number)
+		local barAbs = UI.lagStrengthSlider.bar.AbsolutePosition
+		local barW   = UI.lagStrengthSlider.bar.AbsoluteSize.X
+		local f = math.clamp((absX - barAbs.X) / math.max(1, barW), 0, 1)
+		S.lagIntensity = F.fractionToLagStrength(f)
+		F.updateLagStrengthUI(S.lagIntensity)
+	end
+	UI.lagStrengthSlider.bar.InputBegan:Connect(function(input)
+		if isPressInput(input) then
+			dragging = true
+			pcall(function() updateFromX(inputVec(input).X) end)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging or not isMoveInput(input) then return end
+		pcall(function() updateFromX(inputVec(input).X) end)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if isPressInput(input) then
+			if dragging then F.saveConfig() end
+			dragging = false
+		end
+	end)
+end
+
+if UI.tpWalkSpeedSlider then
+	local dragging = false
+	local function updateFromX(absX: number)
+		local barAbs = UI.tpWalkSpeedSlider.bar.AbsolutePosition
+		local barW   = UI.tpWalkSpeedSlider.bar.AbsoluteSize.X
+		local f = math.clamp((absX - barAbs.X) / math.max(1, barW), 0, 1)
+		S.tpWalkSpeed = F.fractionToTPSpeed(f)
+		F.updateTPSpeedUI(S.tpWalkSpeed)
+	end
+	UI.tpWalkSpeedSlider.bar.InputBegan:Connect(function(input)
+		if isPressInput(input) then
+			dragging = true
+			pcall(function() updateFromX(inputVec(input).X) end)
+		end
+	end)
+	UserInputService.InputChanged:Connect(function(input)
+		if not dragging or not isMoveInput(input) then return end
+		pcall(function() updateFromX(inputVec(input).X) end)
+	end)
+	UserInputService.InputEnded:Connect(function(input)
+		if isPressInput(input) then
+			if dragging then F.saveConfig() end
+			dragging = false
+		end
+	end)
+end
+
+F.updateLagStrengthUI(S.lagIntensity)
+F.updateTPSpeedUI(S.tpWalkSpeed)
+F.updateButtons()
+
+if S.lagEnabled then
+	task.spawn(function()
+		task.wait(1)
+		if S.lagEnabled then
+			F.stopLagging()
+			F.setLagging(true)
+		end
+	end)
+end
+
+pcall(function()
+	player.CharacterAdded:Connect(function()
+		if S.semiTPWalkEnabled and S.semiTPWalkConn then
+			S.semiTPWalkConn:Disconnect()
+			S.semiTPWalkConn = nil
+			task.wait(0.5)
+			if S.semiTPWalkEnabled then
+				F.setSemiTPWalk(false)
+				F.setSemiTPWalk(true)
+			end
+		end
+	end)
+end)
+
+print("[Mrox P3] all done")
+end -- end PART 3
+
+print("[Mrox] FULL SCRIPT LOADED")
