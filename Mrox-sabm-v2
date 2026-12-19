@@ -935,8 +935,10 @@ local CONST={
 	BYPASS_GLITCH_OFFSET=Vector3.new(0, -9999, 0),
 	BYPASS_GLITCH_COOLDOWN=0.1,
 	BYPASS_HOLD_TIME=2.0,
-	BYPASS_WAIT_TIME=0.5,          -- ★ Bypass TP後の待機時間
-	BYPASS_WALK_SPEED=60,          -- ★ Bypass TP後の歩行速度
+	BYPASS_WAIT_TIME=1.0,          -- ★ Forward TP: 1秒待機
+	BYPASS_WALK_SPEED=80,          -- ★ Forward TP: speed 80
+	BYPASS_SPIN_DURATION=2.0,      -- ★ Insta Steal: 2秒スピン
+	BYPASS_SPIN_SPEED=10,          -- ★ Insta Steal: speed 10 rad/s
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
 	TWEEN_ARC_ALTITUDE=250,
 	AUTO_GRAB_STEAL_TIMEOUT=1.5,
@@ -1792,15 +1794,19 @@ function F.createGhost()
 	end
 end
 
--- ★ 変更: 本体は透明化のみ（CanCollide等は触らない → 通常通りの判定）
+-- ★ 変更: Transparency=1 で全プレイヤーに透明化（LocalTransparencyModifierだけでは不完全）
 function F.hideRealCharacterLocally(char)
 	for _,desc in ipairs(char:GetDescendants()) do
 		if desc:IsA("BasePart") then
 			if S.invisibleSavedPartProps[desc]==nil then
-				S.invisibleSavedPartProps[desc]={ltm=desc.LocalTransparencyModifier,canCollide=desc.CanCollide}
+				S.invisibleSavedPartProps[desc]={
+					transparency=desc.Transparency,
+					ltm=desc.LocalTransparencyModifier,
+					canCollide=desc.CanCollide
+				}
 			end
-			desc.LocalTransparencyModifier=1
-			-- ★ CanCollideは触らない（通常通りの判定を維持）
+			desc.Transparency=1
+			desc.LocalTransparencyModifier=0
 		elseif desc:IsA("Decal") or desc:IsA("Texture") then
 			if S.invisibleSavedPartProps[desc]==nil then
 				S.invisibleSavedPartProps[desc]={transparency=desc.Transparency}
@@ -1815,6 +1821,7 @@ function F.restoreRealCharacter(char)
 		if inst and inst.Parent then
 			pcall(function()
 				if inst:IsA("BasePart") then
+					inst.Transparency=props.transparency or 0
 					inst.LocalTransparencyModifier=props.ltm or 0
 					inst.CanCollide=props.canCollide~=false
 				elseif inst:IsA("Decal") or inst:IsA("Texture") then
@@ -1845,9 +1852,11 @@ function F.setCharacterSurfaceVisible(char, visible)
 		if desc:IsA("BasePart") then
 			local props=S.invisibleSavedPartProps[desc] or {}
 			if visible then
+				desc.Transparency = props.transparency or 0
 				desc.LocalTransparencyModifier = props.ltm or 0
 			else
-				desc.LocalTransparencyModifier = 1
+				desc.Transparency = 1
+				desc.LocalTransparencyModifier = 0
 			end
 		end
 	end
@@ -1960,7 +1969,7 @@ function F.updateInvisibleAnimations(isMoving, isInAir)
 	end
 end
 
--- ★ 変更: ゴーストを地下（virtualPos - invisibleDepth）に配置、下向き（体ごと下を向かせる）
+-- ★ 変更: ゴーストと本体は同じ位置（地下、下向き）
 function F.updateGhostFromReal()
 	if not S.invisibleGhostFolder or not S.invisibleGhostFolder.Parent then return end
 	local virtualPos=S.invisibleVirtualPos
@@ -1970,9 +1979,8 @@ function F.updateGhostFromReal()
 	local root=char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	local yaw=S.invisibleFaceYaw or 0
-	-- ★ ゴーストは地下に配置、下向き（X軸周りに-90度）
-	local downPos = virtualPos - Vector3.new(0, S.invisibleDepth, 0)
-	local downRoot = CFrame.new(downPos) * CFrame.Angles(-math.pi/2, yaw, 0)
+	local realPos = virtualPos - Vector3.new(0, S.invisibleDepth, 0)
+	local downRoot = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, yaw, 0)
 	local rootCF=root.CFrame
 	for realPart,ghostPart in pairs(S.invisibleGhostParts) do
 		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
@@ -2058,7 +2066,7 @@ function F.startInvisibleLoop()
 		local isMoving = F.updateInvisibleMovement(humanoid, dt)
 
 		if S.surfaceForTool then
-			-- ★ ツール装備時は本体を通常位置に表示
+			-- ★ ツール装備時は本体を地上（virtualPos）に表示、見える状態
 			root.CFrame = CFrame.new(S.invisibleVirtualPos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero
@@ -2080,11 +2088,12 @@ function F.startInvisibleLoop()
 			end
 		end
 
-		-- ★ 変更: 本体は通常位置（virtualPos）、CameraOffset=0
-		root.CFrame = CFrame.new(S.invisibleVirtualPos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
+		-- ★ 変更: 本体は地下、下向き、CameraOffsetでプレイヤー視点は地上
+		local realPos = S.invisibleVirtualPos - Vector3.new(0, S.invisibleDepth, 0)
+		root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw or 0, 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
-		humanoid.CameraOffset = Vector3.zero
+		humanoid.CameraOffset = Vector3.new(0, S.invisibleDepth, 0)
 		F.disableDangerStates(humanoid)
 		if humanoid.Health<humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
 		if humanoid.WalkSpeed ~= S.currentWalkSpeed then
@@ -2144,7 +2153,7 @@ function F.setInvisible(enabled)
 		end)
 
 		F.startInvisibleLoop()
-		F.setStatus(("Invisible ON (Ghost地下/本体通常)"):format(S.invisibleDepth),Color3.fromRGB(0,220,255))
+		F.setStatus(("Invisible ON (Underground %d / Down)"):format(S.invisibleDepth),Color3.fromRGB(0,220,255))
 	else
 		if char then
 			F.setGhostVisible(true)
@@ -2463,8 +2472,27 @@ function F.doBypassGlitch(char, root)
 	end
 end
 
--- ★ 変更: Bypass mode時の Walk Forward Hold
--- 0.5秒待機 → speed 60 で進行方向へ歩く（Y座標保持）
+-- ★ 新規: Bypass mode時の Insta Steal 用スピン（その場で回転、位置は保持）
+function F.spinInPlace(root, duration, angularSpeed)
+	duration = duration or CONST.BYPASS_SPIN_DURATION
+	angularSpeed = angularSpeed or CONST.BYPASS_SPIN_SPEED
+
+	local startTime = os.clock()
+	local startPos = root.Position
+	local startCF = root.CFrame
+	local startYaw = math.atan2(-startCF.LookVector.X, -startCF.LookVector.Z)
+
+	while os.clock() - startTime < duration do
+		local elapsed = os.clock() - startTime
+		local yaw = startYaw + elapsed * angularSpeed
+		root.CFrame = CFrame.new(startPos) * CFrame.Angles(0, yaw, 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		RunService.Heartbeat:Wait()
+	end
+end
+
+-- Bypass mode時の Forward TP 用 Walk Forward
 function F.walkForwardHold(root, originPos, waitTime, walkSpeed)
 	waitTime = waitTime or CONST.BYPASS_WAIT_TIME
 	walkSpeed = walkSpeed or CONST.BYPASS_WALK_SPEED
@@ -3031,7 +3059,7 @@ function F.setBypassMode(enabled)
 	F.refreshToggles()
 	F.persistConfig()
 	if enabled then
-		F.setStatus("Bypass Mode ON (TP+Wait+Walk60)",Color3.fromRGB(255,100,180))
+		F.setStatus("Bypass Mode ON (TP+Spin/Walk)",Color3.fromRGB(255,100,180))
 	else
 		F.setStatus("Bypass Mode OFF",Color3.fromRGB(180,180,190))
 	end
@@ -3176,12 +3204,16 @@ function F.doInstantTeleport(char,root,targetPos)
 		S.invisibleVirtualPos=targetPos
 		S.invisibleVirtualVelY=0
 		S.invisibleFaceYaw=math.atan2(-lookDir.X, -lookDir.Z)
-		-- ★ 本体は通常位置に配置（ゴーストが地下）
-		root.CFrame=CFrame.new(targetPos) * CFrame.Angles(0, S.invisibleFaceYaw, 0)
+		-- ★ 本体は地下、下向き
+		local realPos = targetPos - Vector3.new(0, S.invisibleDepth, 0)
+		root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw, 0)
 		root.AssemblyLinearVelocity=Vector3.zero
 		root.AssemblyAngularVelocity=Vector3.zero
+		if humanoid then
+			humanoid.CameraOffset = Vector3.new(0, S.invisibleDepth, 0)
+			F.restoreStates(humanoid)
+		end
 		F.updateGhostFromReal()
-		if humanoid then F.restoreStates(humanoid) end
 		return
 	end
 
@@ -3227,10 +3259,14 @@ function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 			local curPos=startPos:Lerp(targetPos,eased)
 			S.invisibleVirtualPos=curPos
 			S.invisibleVirtualVelY=0
-			-- ★ 本体は通常位置に配置（ゴーストが地下）
-			root.CFrame=CFrame.new(curPos) * CFrame.Angles(0, S.invisibleFaceYaw, 0)
+			-- ★ 本体は地下、下向き
+			local realPos = curPos - Vector3.new(0, S.invisibleDepth, 0)
+			root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw, 0)
 			root.AssemblyLinearVelocity=Vector3.zero
 			root.AssemblyAngularVelocity=Vector3.zero
+			if humanoid then
+				humanoid.CameraOffset = Vector3.new(0, S.invisibleDepth, 0)
+			end
 			F.updateGhostFromReal()
 			if alpha>=1 then
 				conn:Disconnect()
@@ -3353,20 +3389,33 @@ function F.instantSteal()
 	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
 	S.isTeleporting=true
 
-	-- ★ Bypass mode時: TP → 0.5秒待機 → speed60で進行方向へ歩く（Y保持）
+	-- ★ Bypass mode時: TP → prompt → ぐるぐる回る（両モード共通）
 	if S.bypassModeEnabled and not S.invisibleEnabled then
-		F.doInstantTeleport(char,root,resolvedPos)
-		if player.Character~=char then S.isTeleporting=false; return end
+		F.doInstantTeleport(char, root, resolvedPos)
+		if player.Character ~= char then S.isTeleporting = false; return end
 		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
-		if player.Character==char then
-			F.walkForwardHold(root, originPos, CONST.BYPASS_WAIT_TIME, CONST.BYPASS_WALK_SPEED)
+		if player.Character == char then
+			F.spinInPlace(root, CONST.BYPASS_SPIN_DURATION, CONST.BYPASS_SPIN_SPEED)
 		end
-		S.isTeleporting=false
-		S.lastTeleportTime=os.clock()
-		F.setStatus("Insta Steal 完了 (Bypass/TP+Wait+Walk60)",Color3.fromRGB(100,220,120))
+		-- Auto return 対応
+		if S.autoReturnEnabled and player.Character == char then
+			task.spawn(function()
+				task.wait(CONST.AUTO_RETURN_DELAY)
+				if player.Character ~= char then S.isTeleporting=false; S.lastTeleportTime=os.clock(); return end
+				F.doInstantTeleport(char, root, originPos)
+				S.isTeleporting = false
+				S.lastTeleportTime = os.clock()
+				F.setStatus("Insta Steal 完了 (Bypass/AutoReturn)", Color3.fromRGB(100,220,120))
+			end)
+		else
+			S.isTeleporting = false
+			S.lastTeleportTime = os.clock()
+			F.setStatus("Insta Steal 完了 (Bypass/Spin)", Color3.fromRGB(100,220,120))
+		end
 		return
 	end
 
+	-- 非bypass: 既存フロー
 	local function doAutoReturnIfNeeded()
 		if not S.autoReturnEnabled then
 			S.isTeleporting=false
@@ -3435,7 +3484,7 @@ function F.forwardTeleport()
 	local targetPos=basePos+forward*FORWARD_TP_DISTANCE
 	S.isTeleporting=true
 
-	-- ★ Bypass mode時: TP → 0.5秒待機 → speed60で進行方向へ歩く（Y保持）
+	-- ★ Bypass mode時: TP → 1秒待機 → speed80で進行方向へ歩く
 	if S.bypassModeEnabled and not S.invisibleEnabled then
 		F.doInstantTeleport(char, root, targetPos)
 		if player.Character == char then
@@ -3443,7 +3492,7 @@ function F.forwardTeleport()
 		end
 		S.isTeleporting = false
 		S.lastTeleportTime = os.clock()
-		F.setStatus(("Forward TP (Bypass TP+Wait+Walk60): %.0f studs"):format(FORWARD_TP_DISTANCE), Color3.fromRGB(0,180,255))
+		F.setStatus(("Forward TP (Bypass): %.0f studs"):format(FORWARD_TP_DISTANCE), Color3.fromRGB(0,180,255))
 	else
 		F.doInstantTeleport(char,root,targetPos)
 		S.isTeleporting=false
