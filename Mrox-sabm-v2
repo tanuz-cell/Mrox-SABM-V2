@@ -2018,7 +2018,7 @@ function F.findAnimation(animate, ...)
 		if folder then
 			local anim=folder:FindFirstChildWhichIsA("Animation")
 			if anim then return anim end
-		endかや
+		end
 	end
 	return nil
 end
@@ -4713,4 +4713,4 @@ end)
 print("[Mrox P3] all done")
 end -- end PART 3
 
-print("[Mrox] FULL SCRIPT LOADED")さな
+print("[Mrox] FULL SCRIPT LOADED")
