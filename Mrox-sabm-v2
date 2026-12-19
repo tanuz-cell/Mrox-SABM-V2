@@ -46,7 +46,9 @@ local DEFAULT_CONFIG={
 	bypassModeEnabled=false,autoStealAllEnabled=false,
 	noclipEnabled=false,infiniteJumpEnabled=false,noGravityEnabled=false,
 	invisibleEnabled=false,autoGrabEnabled=false,optimizerEnabled=false,
-	unwalkEnabled=false,antiRagdollEnabled=false,currentWalkSpeed=30,currentGrabRadius=20,
+	unwalkEnabled=false,antiRagdollEnabled=false,
+	autoInvisOnStealEnabled=false,autoExecuteOnJoin=false,
+	currentWalkSpeed=30,currentGrabRadius=20,
 	grabMode="All",selectedTargetUid=nil,
 	INSTANT_HOLD_TIME=0.05,AUTO_RETURN_DELAY=0.1,
 	lagSwitchEnabled=false,lagStrength=16000,lagMethod="Packet",
@@ -229,7 +231,6 @@ pageContainer.Parent=mainFrame
 for _,name in ipairs(TAB_NAMES) do
 	local page
 	if name=="Toggles" then
-		-- ★ Toggleページはスクロール対応
 		page = Instance.new("ScrollingFrame")
 		page.ScrollBarThickness = 4
 		page.ScrollBarImageColor3 = Color3.fromRGB(0, 180, 120)
@@ -389,11 +390,14 @@ local autoReturnBtn=makeButton(stealPage,"Auto Return: OFF",0,28,BW,BH,BTN_OFF_C
 autoReturnBtn.ZIndex=5
 local bypassModeBtn=makeButton(stealPage,"Bypass Mode: OFF",0,28+BH+GAP,BW,BH,BTN_OFF_COLOR)
 bypassModeBtn.ZIndex=5
+-- ★ 新規: Auto Invis on Steal
+local autoInvisOnStealBtn=makeButton(stealPage,"Auto Invis on Steal: OFF",0,28+(BH+GAP)*2,BW,BH,BTN_OFF_COLOR)
+autoInvisOnStealBtn.ZIndex=5
 
-local tweenSliderY=28+(BH+GAP)*2+8
+local tweenSliderY=28+(BH+GAP)*3+8
 local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(SAVED_CONFIG.currentSpeed or 200),SAVED_CONFIG.currentSpeed or 200)
 
--- Toggles page (★ Anti Ragdoll を追加 → 6個)
+-- Toggles page (Anti Ragdoll を Perf から移動)
 local togglePage=tabPages["Toggles"]
 local TOGGLE_TOP=2
 local TOGGLE_STEP=BH+GAP
@@ -413,17 +417,19 @@ local bottomButtonsY=grabRadiusSliderY+SLIDER_BLOCK_H+6
 local openGrabWindowBtn=makeButton(togglePage,"Open Grab Window",0,bottomButtonsY,BW,BH,BTN_OFF_COLOR)
 local resetConfigBtn=makeButton(togglePage,"Reset Config",0,bottomButtonsY+BH+GAP,BW,BH,BTN_OFF_COLOR)
 
--- Perf page (★ Anti Ragdoll を削除)
+-- Perf page
 local perfPage=tabPages["Perf"]
 local PERF_TOP=2
 local PERF_STEP=BH+GAP
 local optimizerBtn=makeButton(perfPage,"Optimizer: OFF",0,PERF_TOP+PERF_STEP*0,BW,BH,BTN_OFF_COLOR)
 local unwalkBtn=makeButton(perfPage,"UnWalk: OFF",0,PERF_TOP+PERF_STEP*1,BW,BH,BTN_OFF_COLOR)
+-- ★ 新規: Auto Execute Script on Join
+local autoExecuteJoinBtn=makeButton(perfPage,"Auto Execute on Join: OFF",0,PERF_TOP+PERF_STEP*2,BW,BH,BTN_OFF_COLOR)
 local perfNote=Instance.new("TextLabel")
 perfNote.Size=UDim2.new(1,0,0,30)
-perfNote.Position=UDim2.new(0,0,0,PERF_TOP+PERF_STEP*2+6)
+perfNote.Position=UDim2.new(0,0,0,PERF_TOP+PERF_STEP*3+6)
 perfNote.BackgroundTransparency=1
-perfNote.Text="Optimizer: 全体軽量化\nUnWalk: キャラ固定"
+perfNote.Text="Optimizer: 全体軽量化\nUnWalk: キャラ固定\nAuto Execute: 参加時に自動適用"
 perfNote.TextColor3=Color3.fromRGB(150,150,160)
 perfNote.Font=Enum.Font.Gotham
 perfNote.TextSize=FS_SMALL
@@ -746,6 +752,7 @@ M.forwardTPBtn=forwardTPBtn
 M.instantResetBtn=instantResetBtn
 M.autoReturnBtn=autoReturnBtn
 M.bypassModeBtn=bypassModeBtn
+M.autoInvisOnStealBtn=autoInvisOnStealBtn
 M.autoStealAllBtn=autoStealAllBtn
 M.noclipBtn=noclipBtn
 M.infiniteJumpBtn=infiniteJumpBtn
@@ -755,6 +762,7 @@ M.autoGrabBtn=autoGrabBtn
 M.optimizerBtn=optimizerBtn
 M.unwalkBtn=unwalkBtn
 M.antiRagdollBtn=antiRagdollBtn
+M.autoExecuteJoinBtn=autoExecuteJoinBtn
 M.lagSwitchBtn=lagSwitchBtn
 M.lagMethodBtn=lagMethodBtn
 M.semiTPWalkBtn=semiTPWalkBtn
@@ -810,10 +818,12 @@ local UI={
 	tweenBtn=M.tweenBtn, instantBtn=M.instantBtn, teleportBtn=M.teleportBtn,
 	forwardTPBtn=M.forwardTPBtn, instantResetBtn=M.instantResetBtn, autoReturnBtn=M.autoReturnBtn,
 	bypassModeBtn=M.bypassModeBtn,
+	autoInvisOnStealBtn=M.autoInvisOnStealBtn,
 	autoStealAllBtn=M.autoStealAllBtn,
 	noclipBtn=M.noclipBtn, infiniteJumpBtn=M.infiniteJumpBtn, noGravityBtn=M.noGravityBtn,
 	invisibleBtn=M.invisibleBtn, autoGrabBtn=M.autoGrabBtn, optimizerBtn=M.optimizerBtn,
 	unwalkBtn=M.unwalkBtn, antiRagdollBtn=M.antiRagdollBtn,
+	autoExecuteJoinBtn=M.autoExecuteJoinBtn,
 	openGrabWindowBtn=M.openGrabWindowBtn, resetConfigBtn=M.resetConfigBtn,
 	grabModeAllBtn=M.grabModeAllBtn, grabModeTargetBtn=M.grabModeTargetBtn,
 	scanTargetsBtn=M.scanTargetsBtn, clearTargetBtn=M.clearTargetBtn,
@@ -862,6 +872,8 @@ local S={
 	antiRagdollLastForce=0,
 	antiRagdollLastGoodCFrame=nil,
 	antiRagdollLastGoodPos=nil,
+	autoInvisOnStealEnabled=SAVED.autoInvisOnStealEnabled or false,
+	autoExecuteOnJoin=SAVED.autoExecuteOnJoin or false,
 	autoReturnEnabled=SAVED.autoReturnEnabled or false,
 	bypassModeEnabled=SAVED.bypassModeEnabled or false,
 	_bypassGlitchLastTime=0,
@@ -918,9 +930,6 @@ local S={
 	invisibleSurfacePos=nil,
 	invisibleSavedWalkSpeed=nil,
 	invisibleSavedMaxHealth=nil,
-	invisibleAutoDisabled=false,
-	invisibleAutoDisableCooldown=0,
-	invisibleLastCheck=0,
 	surfaceForTool=false,
 	_wasSurfaceForTool=false,
 	toolHookConn=nil,
@@ -965,9 +974,6 @@ local CONST={
 	BYPASS_SPIN_DURATION=0.7,
 	BYPASS_SPIN_SPEED=5,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
-	INVISIBLE_AUTO_DISABLE_DIST=15.0,
-	INVISIBLE_AUTO_DISABLE_COOLDOWN=5.0,
-	INVISIBLE_AUTO_REENABLE_DIST=3.0,
 	ANTI_RAGDOLL_HIGH_SPEED=100,
 	ANTI_RAGDOLL_RESTORE_DIST=10,
 	TWEEN_ARC_ALTITUDE=250,
@@ -1016,6 +1022,8 @@ function F.persistConfig()
 	SAVED.optimizerEnabled=S.optimizerEnabled
 	SAVED.unwalkEnabled=S.unwalkEnabled
 	SAVED.antiRagdollEnabled=S.antiRagdollEnabled
+	SAVED.autoInvisOnStealEnabled=S.autoInvisOnStealEnabled
+	SAVED.autoExecuteOnJoin=S.autoExecuteOnJoin
 	SAVED.currentWalkSpeed=S.currentWalkSpeed
 	SAVED.currentGrabRadius=S.currentGrabRadius
 	SAVED.grabMode=S.grabMode
@@ -1098,9 +1106,11 @@ function F.refreshToggles()
 	F.updateToggle(UI.invisibleBtn,"Invisible",S.invisibleEnabled)
 	F.updateToggle(UI.autoGrabBtn,"Auto Grab",S.autoGrabEnabled)
 	F.updateToggle(UI.antiRagdollBtn,"Anti Ragdoll",S.antiRagdollEnabled)
+	F.updateToggle(UI.autoExecuteJoinBtn,"Auto Execute on Join",S.autoExecuteOnJoin)
 	F.updateToggle(UI.unwalkBtn,"UnWalk",S.unwalkEnabled)
 	F.updateToggle(UI.autoReturnBtn,"Auto Return",S.autoReturnEnabled)
 	F.updateToggle(UI.bypassModeBtn,"Bypass Mode",S.bypassModeEnabled)
+	F.updateToggle(UI.autoInvisOnStealBtn,"Auto Invis on Steal",S.autoInvisOnStealEnabled)
 	if UI.autoStealAllBtn then
 		local show = S.autoStealAllEnabled or S.autoStealAllActive
 		UI.autoStealAllBtn.Text = "Auto Steal All"..(show and ": ON" or ": OFF")
@@ -1563,7 +1573,7 @@ function F.setUnWalk(enabled)
 	end
 end
 
--- ===== Anti Ragdoll (参考コードベース) =====
+-- ===== Anti Ragdoll =====
 function F.doAntiRagdollForce()
 	if not S.antiRagdollEnabled then return end
 	local char = player.Character
@@ -1576,7 +1586,6 @@ function F.doAntiRagdollForce()
 	local savedCF = S.antiRagdollLastGoodCFrame
 	local speed = root.AssemblyLinearVelocity.Magnitude
 
-	-- 即座にアンカーで物理停止（高速飛翔防止）
 	root.Anchored = true
 
 	pcall(function()
@@ -1608,7 +1617,6 @@ function F.doAntiRagdollForce()
 
 		workspace.CurrentCamera.CameraSubject = hum
 
-		-- ★ 高速時は保存位置へ復元
 		if savedCF and speed > CONST.ANTI_RAGDOLL_HIGH_SPEED then
 			local displacement = (root.Position - savedCF.Position).Magnitude
 			if displacement > CONST.ANTI_RAGDOLL_RESTORE_DIST then
@@ -1616,7 +1624,6 @@ function F.doAntiRagdollForce()
 			end
 		end
 
-		-- ControlModule 再有効化
 		local PM = player.PlayerScripts:FindFirstChild("PlayerModule")
 		if PM then
 			local CM = PM:FindFirstChild("ControlModule")
@@ -1629,7 +1636,6 @@ function F.doAntiRagdollForce()
 		end
 	end)
 
-	-- 次フレームでアンカー解除（速度ゼロ維持）
 	task.spawn(function()
 		task.wait()
 		if root and root.Parent then
@@ -1682,7 +1688,6 @@ function F.setAntiRagdoll(enabled)
 			if isRagdolled then
 				F.doAntiRagdollForce()
 			else
-				-- 正常時は位置を記録
 				S.antiRagdollLastGoodCFrame = root.CFrame
 				S.antiRagdollLastGoodPos = root.Position
 			end
@@ -1690,6 +1695,62 @@ function F.setAntiRagdoll(enabled)
 		F.setStatus("Anti Ragdoll ON (高速飛翔防止)", Color3.fromRGB(0, 220, 140))
 	else
 		F.setStatus("Anti Ragdoll OFF", Color3.fromRGB(180, 180, 190))
+	end
+end
+
+-- ===== Auto Invis on Steal =====
+function F.setAutoInvisOnSteal(enabled)
+	S.autoInvisOnStealEnabled = enabled
+	F.refreshToggles()
+	F.persistConfig()
+	if enabled then
+		F.setStatus("Auto Invis on Steal ON", Color3.fromRGB(0, 220, 255))
+	else
+		F.setStatus("Auto Invis on Steal OFF", Color3.fromRGB(180, 180, 190))
+	end
+end
+
+function F.maybeAutoInvisForSteal()
+	if not S.autoInvisOnStealEnabled then return end
+	if S.invisibleEnabled then return end
+	local char = player.Character
+	if not char then return end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	F.setInvisible(true)
+end
+
+-- ===== Auto Execute Script on Join =====
+local AUTOEXEC_FLAG_FILE = "MroxSABM_autoexec.flag"
+
+function F.setAutoExecuteOnJoin(enabled)
+	S.autoExecuteOnJoin = enabled
+	F.refreshToggles()
+	F.persistConfig()
+	if enabled then
+		if HAS_FS then
+			pcall(function()
+				writefile(AUTOEXEC_FLAG_FILE, "enabled")
+			end)
+		end
+		pcall(function()
+			if type(queue_on_teleport) == "function" then
+				local url = _G.MROX_SCRIPT_URL or ""
+				if type(url) == "string" and url ~= "" then
+					queue_on_teleport(("loadstring(game:HttpGet('%s'))()"):format(url))
+				end
+			end
+		end)
+		F.setStatus("Auto Execute ON (次回参加時に自動適用)", Color3.fromRGB(0, 220, 140))
+	else
+		if HAS_FS then
+			pcall(function()
+				if type(delfile) == "function" and type(isfile) == "function" and isfile(AUTOEXEC_FLAG_FILE) then
+					delfile(AUTOEXEC_FLAG_FILE)
+				end
+			end)
+		end
+		F.setStatus("Auto Execute OFF", Color3.fromRGB(180, 180, 190))
 	end
 end
 
@@ -2147,22 +2208,12 @@ function F.updateInvisibleAnimations(isMoving, isInAir)
 	end
 end
 
--- ★ 変更: 動的に正しいカメラオフセットを計算
+-- ★ 変更: ジッター修正 - root.CFrame 直接使用、head.Position 不使用
 function F.applyInvisibleCameraOffset(humanoid, char, root)
-	if not humanoid or not root or not char then return end
-	if not S.invisibleVirtualPos then return end
-
-	local head = char:FindFirstChild("Head")
-	if not head then head = root end
-
-	-- 目標: virtualPos + 目の高さ（1.5 studs）
-	local desiredWorld = S.invisibleVirtualPos + Vector3.new(0, CONST.INVISIBLE_EYE_LEVEL, 0)
-	local headWorld = head.Position
-	local delta = desiredWorld - headWorld
-
-	-- root のローカル空間に変換して CameraOffset に設定
+	if not humanoid or not root then return end
+	local depth = (S.invisibleDepth or CONST.INVISIBLE_DEPTH) + CONST.INVISIBLE_EYE_LEVEL
 	local ok, localOffset = pcall(function()
-		return root.CFrame:VectorToObjectSpace(delta)
+		return root.CFrame:VectorToObjectSpace(Vector3.new(0, depth, 0))
 	end)
 	if ok and localOffset then
 		humanoid.CameraOffset = localOffset
@@ -2190,7 +2241,6 @@ function F.updateGhostFromReal()
 		return
 	end
 
-	-- 最低部（足）を探して地面に合わせる
 	local lowestBottom = math.huge
 	for realPart, ghostPart in pairs(S.invisibleGhostParts) do
 		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
@@ -2264,34 +2314,6 @@ function F.updateInvisibleMovement(humanoid, dt)
 	return isMoving
 end
 
--- ★ 変更: 自動解除を respawnTPPosition 基準に
-function F.checkInvisibleAutoDisable()
-	if not S.invisibleEnabled then return end
-	if S.isTeleporting then return end
-	if S.bypassInProgress then return end
-	if S.invisibleSuspend then return end
-	if not S.invisibleVirtualPos then return end
-	if not S.respawnTPPosition then return end
-	if os.clock() < (S.invisibleAutoDisableCooldown or 0) then return end
-
-	local dist = (S.invisibleVirtualPos - S.respawnTPPosition).Magnitude
-	if dist < CONST.INVISIBLE_AUTO_DISABLE_DIST then
-		S.invisibleAutoDisabled = true
-		F.setInvisible(false)
-		F.setStatus("TP位置接近 → Invisible自動解除", Color3.fromRGB(255, 200, 100))
-	end
-end
-
--- ★ 変更: 盗み成功後に再アクティブ（クールダウン付き）
-function F.tryReenableInvisible()
-	if S.invisibleAutoDisabled and not S.invisibleEnabled then
-		S.invisibleAutoDisabled = false
-		F.setInvisible(true)
-		S.invisibleAutoDisableCooldown = os.clock() + CONST.INVISIBLE_AUTO_DISABLE_COOLDOWN
-		F.setStatus("ブレインロット盗難成功 → Invisible再アクティブ", Color3.fromRGB(0, 220, 255))
-	end
-end
-
 function F.startInvisibleLoop()
 	if S.invisibleHeartbeatConn then S.invisibleHeartbeatConn:Disconnect() end
 	S.invisibleHeartbeatConn=RunService.Heartbeat:Connect(function(dt)
@@ -2323,14 +2345,6 @@ function F.startInvisibleLoop()
 		end
 
 		local isMoving = F.updateInvisibleMovement(humanoid, dt)
-
-		-- 0.1秒間隔で自動解除チェック
-		local now = os.clock()
-		if now - (S.invisibleLastCheck or 0) > 0.1 then
-			S.invisibleLastCheck = now
-			F.checkInvisibleAutoDisable()
-			if not S.invisibleEnabled then return end
-		end
 
 		if S.surfaceForTool then
 			root.CFrame = CFrame.new(S.invisibleVirtualPos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
@@ -2371,9 +2385,6 @@ end
 
 function F.setInvisible(enabled)
 	S.invisibleEnabled=enabled
-	if enabled then
-		S.invisibleAutoDisabled = false
-	end
 	F.refreshToggles()
 	F.persistConfig()
 
@@ -2394,7 +2405,6 @@ function F.setInvisible(enabled)
 		local gy=F.resolveVirtualGround(S.invisibleVirtualPos)
 		S.invisibleVirtualPos=Vector3.new(S.invisibleVirtualPos.X,gy,S.invisibleVirtualPos.Z)
 		S.invisibleVirtualVelY=0
-		S.invisibleLastCheck = 0
 
 		local look=root.CFrame.LookVector
 		S.invisibleFaceYaw=math.atan2(-look.X, -look.Z)
@@ -2890,7 +2900,6 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 				if S.autoStealAllCancelled then break end
 				if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
 					stealSuccess = true
-					F.tryReenableInvisible()
 					break
 				end
 				RunService.Heartbeat:Wait()
@@ -2935,7 +2944,6 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 				if humanoid.Health <= 0 then break end
 				if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
 					stealSuccess = true
-					F.tryReenableInvisible()
 					break
 				end
 				RunService.Heartbeat:Wait()
@@ -3153,6 +3161,9 @@ function F.autoStealAllLoop()
 			if not char or not root or not humanoid then
 				task.wait(0.3)
 			else
+				-- ★ Auto Invis on Steal: 盗み前に自動 invisible
+				F.maybeAutoInvisForSteal()
+
 				local prompt, dist, promptPos = F.findClosestPrompt(anchorPos, CONST.AUTO_STEAL_MAX_RADIUS, {
 					skipFusing = true,
 					skipRecentPlayers = true,
@@ -3249,6 +3260,9 @@ function F.runAutoGrab()
 		S.lastStealTime = now
 		S.autoGrabStealActive = true
 
+		-- ★ Auto Invis on Steal
+		F.maybeAutoInvisForSteal()
+
 		local modeText = S.grabMode=="All" and "All" or "Target"
 
 		task.spawn(function()
@@ -3274,7 +3288,6 @@ function F.runAutoGrab()
 					if S.autoGrabCurrentPrompt ~= prompt then break end
 					if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
 						detected = true
-						F.tryReenableInvisible()
 						break
 					end
 					RunService.Heartbeat:Wait()
@@ -3651,6 +3664,9 @@ function F.instantSteal()
 	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
 	F.setStatus("Insta Steal: 盗み実行中...",Color3.fromRGB(0,180,255))
 
+	-- ★ Auto Invis on Steal
+	F.maybeAutoInvisForSteal()
+
 	local resolvedPos=F.resolveTargetPosition(tpTargetPos)
 	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
 	S.isTeleporting=true
@@ -3703,31 +3719,11 @@ function F.instantSteal()
 		end)
 	end
 
-	local function autoDisableInvisibleIfClose(targetPos)
-		if not S.invisibleEnabled then return false end
-		local dist = (S.invisibleVirtualPos - targetPos).Magnitude
-		if dist <= CONST.INVISIBLE_AUTO_REENABLE_DIST then
-			local savedTP = S.isTeleporting
-			S.isTeleporting = false
-			F.setInvisible(false)
-			S.isTeleporting = savedTP
-			return true
-		end
-		return false
-	end
-
 	if S.currentMode=="Instant" then
 		F.doInstantTeleport(char,root,resolvedPos)
 		task.wait(0.05)
 		if player.Character~=char then S.isTeleporting=false; return end
-		autoDisableInvisibleIfClose(resolvedPos)
 		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
-		task.spawn(function()
-			task.wait(0.3)
-			if S.invisibleAutoDisabled and not S.invisibleEnabled then
-				F.tryReenableInvisible()
-			end
-		end)
 		S.isTeleporting=false
 		S.lastTeleportTime=os.clock()
 		F.setStatus("Insta Steal 完了 (Instant)",Color3.fromRGB(100,220,120))
@@ -3735,14 +3731,7 @@ function F.instantSteal()
 	else
 		F.doTweenTeleport(char,root,resolvedPos,S.currentSpeed,function()
 			if player.Character==char then
-				autoDisableInvisibleIfClose(resolvedPos)
 				F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
-				task.spawn(function()
-					task.wait(0.3)
-					if S.invisibleAutoDisabled and not S.invisibleEnabled then
-						F.tryReenableInvisible()
-					end
-				end)
 			end
 			doAutoReturnIfNeeded()
 		end)
@@ -3927,6 +3916,11 @@ if UI.bypassModeBtn then
 		pcall(function() F.setBypassMode(not S.bypassModeEnabled) end)
 	end)
 end
+if UI.autoInvisOnStealBtn then
+	UI.autoInvisOnStealBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.setAutoInvisOnSteal(not S.autoInvisOnStealEnabled) end)
+	end)
+end
 if UI.autoStealAllBtn then
 	UI.autoStealAllBtn.MouseButton1Click:Connect(function()
 		pcall(function()
@@ -3959,10 +3953,7 @@ if UI.noGravityBtn then
 end
 if UI.invisibleBtn then
 	UI.invisibleBtn.MouseButton1Click:Connect(function()
-		pcall(function()
-			S.invisibleAutoDisabled = false
-			F.setInvisible(not S.invisibleEnabled)
-		end)
+		pcall(function() F.setInvisible(not S.invisibleEnabled) end)
 	end)
 end
 if UI.autoGrabBtn then
@@ -3971,6 +3962,11 @@ end
 if UI.antiRagdollBtn then
 	UI.antiRagdollBtn.MouseButton1Click:Connect(function()
 		pcall(function() F.setAntiRagdoll(not S.antiRagdollEnabled) end)
+	end)
+end
+if UI.autoExecuteJoinBtn then
+	UI.autoExecuteJoinBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.setAutoExecuteOnJoin(not S.autoExecuteOnJoin) end)
 	end)
 end
 if UI.optimizerBtn then
@@ -4012,7 +4008,8 @@ if UI.resetConfigBtn then
 			S.autoGrabEnabled=false
 			S.unwalkEnabled=false
 			S.antiRagdollEnabled=false
-			S.invisibleAutoDisabled=false
+			S.autoInvisOnStealEnabled=false
+			S.autoExecuteOnJoin=false
 			S.currentWalkSpeed=CFG.currentWalkSpeed
 			S.currentGrabRadius=CFG.currentGrabRadius
 			S.grabMode=CFG.grabMode
@@ -4193,9 +4190,6 @@ pcall(function()
 		S.lastValidGroundY=nil
 		S.autoStealAllEnabled=false
 		S.autoStealAllCancelled=true
-		S.invisibleAutoDisabled=false
-		S.invisibleAutoDisableCooldown=0
-		S.invisibleLastCheck=0
 		S.antiRagdollLastGoodCFrame=nil
 		S.antiRagdollLastGoodPos=nil
 		F.autoGrabClearState()
