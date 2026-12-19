@@ -33,8 +33,18 @@ local FS=IS_PC and 14 or (IS_TABLET and 11 or 10)
 local FS_SMALL=IS_PC and 11 or (IS_TABLET and 9 or 9)
 local SLIDER_BLOCK_H=IS_MOBILE and 24 or (IS_TABLET and 28 or 32)
 local SLIDER_GAP=IS_MOBILE and 2 or 4
-local BTN_OFF_COLOR=Color3.fromRGB(70,70,80)
-local BTN_ON_COLOR=Color3.fromRGB(0,180,120)
+
+-- ★ 配色をパーソナルな紫/オレンジ系に変更
+local BTN_OFF_COLOR=Color3.fromRGB(52,44,70)
+local BTN_ON_COLOR=Color3.fromRGB(200,100,255)
+local ACCENT=Color3.fromRGB(255,180,80)
+local PANEL_BG=Color3.fromRGB(22,18,30)
+local PANEL_BG2=Color3.fromRGB(20,16,28)
+local SLIDER_BAR_BG=Color3.fromRGB(45,38,62)
+local STROKE_COLOR=Color3.fromRGB(130,95,190)
+local TEXT_MAIN=Color3.fromRGB(235,230,250)
+local TEXT_SUB=Color3.fromRGB(180,175,200)
+
 local HAS_FILESYSTEM=(typeof(writefile)=="function" and typeof(readfile)=="function")
 
 local function getConfigPath():string
@@ -101,7 +111,7 @@ local mainFrame=Instance.new("Frame")
 mainFrame.Name="MainFrame"
 mainFrame.Size=UDim2.new(0,UI_WIDTH,0,UI_HEIGHT)
 mainFrame.Position=UDim2.new(0.5,-UI_WIDTH/2,0.5,-UI_HEIGHT/2)
-mainFrame.BackgroundColor3=Color3.fromRGB(35,35,42)
+mainFrame.BackgroundColor3=PANEL_BG
 mainFrame.BorderSizePixel=0
 mainFrame.Active=true
 mainFrame.ClipsDescendants=true
@@ -110,21 +120,43 @@ mainFrame.ZIndex=2
 mainFrame.Parent=screenGui
 
 local mainCorner=Instance.new("UICorner")
-mainCorner.CornerRadius=UDim.new(0,8)
+mainCorner.CornerRadius=UDim.new(0,10)
 mainCorner.Parent=mainFrame
+
+local mainGrad=Instance.new("UIGradient")
+mainGrad.Color=ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(34,27,46)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(16,12,24)),
+})
+mainGrad.Rotation=90
+mainGrad.Parent=mainFrame
+
+local mainStroke=Instance.new("UIStroke")
+mainStroke.Color=STROKE_COLOR
+mainStroke.Thickness=1.5
+mainStroke.Transparency=0.55
+mainStroke.Parent=mainFrame
 
 local titleBar=Instance.new("Frame")
 titleBar.Name="TitleBar"
 titleBar.Size=UDim2.new(1,0,0,24)
-titleBar.BackgroundColor3=Color3.fromRGB(0,140,220)
+titleBar.BackgroundColor3=Color3.fromRGB(120,60,200)
 titleBar.BorderSizePixel=0
 titleBar.Active=true
 titleBar.ZIndex=3
 titleBar.Parent=mainFrame
 
 local titleCorner=Instance.new("UICorner")
-titleCorner.CornerRadius=UDim.new(0,8)
+titleCorner.CornerRadius=UDim.new(0,10)
 titleCorner.Parent=titleBar
+
+local titleGrad=Instance.new("UIGradient")
+titleGrad.Color=ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(175,95,240)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(90,42,155)),
+})
+titleGrad.Rotation=45
+titleGrad.Parent=titleBar
 
 local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
@@ -142,10 +174,10 @@ titleLabel.Parent=titleBar
 local minimizeBtn=Instance.new("TextButton")
 minimizeBtn.Size=UDim2.new(0,20,0,20)
 minimizeBtn.Position=UDim2.new(1,-24,0,2)
-minimizeBtn.BackgroundColor3=Color3.fromRGB(80,80,90)
+minimizeBtn.BackgroundColor3=Color3.fromRGB(70,52,100)
 minimizeBtn.BorderSizePixel=0
 minimizeBtn.Text="−"
-minimizeBtn.TextColor3=Color3.new(1,1,1)
+minimizeBtn.TextColor3=TEXT_MAIN
 minimizeBtn.Font=Enum.Font.GothamBold
 minimizeBtn.TextSize=14
 minimizeBtn.Active=true
@@ -159,7 +191,7 @@ minCorner.Parent=minimizeBtn
 local minimizedFrame=Instance.new("Frame")
 minimizedFrame.Size=UDim2.new(0,80,0,32)
 minimizedFrame.Position=UDim2.new(0.5,-40,0.5,-16)
-minimizedFrame.BackgroundColor3=Color3.fromRGB(0,140,220)
+minimizedFrame.BackgroundColor3=Color3.fromRGB(120,60,200)
 minimizedFrame.BorderSizePixel=0
 minimizedFrame.Active=true
 minimizedFrame.Visible=false
@@ -171,7 +203,7 @@ minFrameCorner.CornerRadius=UDim.new(0,16)
 minFrameCorner.Parent=minimizedFrame
 
 local minFrameStroke=Instance.new("UIStroke")
-minFrameStroke.Color=Color3.fromRGB(0,200,255)
+minFrameStroke.Color=Color3.fromRGB(200,100,255)
 minFrameStroke.Thickness=2
 minFrameStroke.Parent=minimizedFrame
 
@@ -190,7 +222,7 @@ mroxBtn.Parent=minimizedFrame
 local tabBar=Instance.new("Frame")
 tabBar.Size=UDim2.new(1,-12,0,22)
 tabBar.Position=UDim2.new(0,6,0,28)
-tabBar.BackgroundColor3=Color3.fromRGB(50,50,58)
+tabBar.BackgroundColor3=Color3.fromRGB(42,35,58)
 tabBar.BorderSizePixel=0
 tabBar.Active=true
 tabBar.ZIndex=3
@@ -212,7 +244,7 @@ for i,name in ipairs(TAB_NAMES) do
 	btn.BackgroundTransparency=1
 	btn.BorderSizePixel=0
 	btn.Text=name
-	btn.TextColor3=Color3.fromRGB(200,200,210)
+	btn.TextColor3=TEXT_SUB
 	btn.Font=Enum.Font.GothamBold
 	btn.TextSize=IS_MOBILE and 10 or 11
 	btn.Active=true
@@ -234,7 +266,7 @@ for _,name in ipairs(TAB_NAMES) do
 	if name=="Toggles" then
 		page = Instance.new("ScrollingFrame")
 		page.ScrollBarThickness = 4
-		page.ScrollBarImageColor3 = Color3.fromRGB(0, 180, 120)
+		page.ScrollBarImageColor3 = BTN_ON_COLOR
 		page.ScrollingDirection = Enum.ScrollingDirection.Y
 		page.CanvasSize = UDim2.new(0, 0, 0, 0)
 		page.AutomaticCanvasSize = Enum.AutomaticSize.Y
@@ -254,7 +286,7 @@ end
 
 local function switchTab(name:string)
 	for tName,btn in pairs(tabButtons) do
-		btn.TextColor3=(tName==name) and Color3.fromRGB(0,200,255) or Color3.fromRGB(200,200,210)
+		btn.TextColor3=(tName==name) and ACCENT or TEXT_SUB
 	end
 	for pName,page in pairs(tabPages) do
 		page.Visible=(pName==name)
@@ -272,7 +304,7 @@ local function makeButton(parent:Instance,text:string,x:number,y:number,width:nu
 	b.BackgroundColor3=color
 	b.BorderSizePixel=0
 	b.Text=text
-	b.TextColor3=Color3.new(1,1,1)
+	b.TextColor3=TEXT_MAIN
 	b.Font=Enum.Font.GothamBold
 	b.TextSize=FS
 	b.AutoButtonColor=true
@@ -280,8 +312,14 @@ local function makeButton(parent:Instance,text:string,x:number,y:number,width:nu
 	b.ZIndex=5
 	b.Parent=parent
 	local c=Instance.new("UICorner")
-	c.CornerRadius=UDim.new(0,5)
+	c.CornerRadius=UDim.new(0,6)
 	c.Parent=b
+	local stroke=Instance.new("UIStroke")
+	stroke.Color=STROKE_COLOR
+	stroke.Thickness=1
+	stroke.Transparency=0.65
+	stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+	stroke.Parent=b
 	return b
 end
 
@@ -298,7 +336,7 @@ local function makeSlider(parent:Instance,y:number,titleText:string,currentValue
 	title.Position=UDim2.new(0,0,0,y)
 	title.BackgroundTransparency=1
 	title.Text=titleText
-	title.TextColor3=Color3.fromRGB(200,200,210)
+	title.TextColor3=TEXT_SUB
 	title.Font=Enum.Font.Gotham
 	title.TextSize=FS_SMALL
 	title.TextXAlignment=Enum.TextXAlignment.Left
@@ -310,7 +348,7 @@ local function makeSlider(parent:Instance,y:number,titleText:string,currentValue
 	valLabel.Position=UDim2.new(1,-val_w,0,y)
 	valLabel.BackgroundTransparency=1
 	valLabel.Text=tostring(currentValue)
-	valLabel.TextColor3=Color3.fromRGB(100,220,120)
+	valLabel.TextColor3=Color3.fromRGB(255,180,80)
 	valLabel.Font=Enum.Font.GothamBold
 	valLabel.TextSize=FS_SMALL
 	valLabel.TextXAlignment=Enum.TextXAlignment.Right
@@ -320,7 +358,7 @@ local function makeSlider(parent:Instance,y:number,titleText:string,currentValue
 	local bar=Instance.new("Frame")
 	bar.Size=UDim2.new(1,0,0,bar_h)
 	bar.Position=UDim2.new(0,0,0,y+bar_offset)
-	bar.BackgroundColor3=Color3.fromRGB(60,60,68)
+	bar.BackgroundColor3=SLIDER_BAR_BG
 	bar.BorderSizePixel=0
 	bar.Active=true
 	bar.ZIndex=5
@@ -330,7 +368,7 @@ local function makeSlider(parent:Instance,y:number,titleText:string,currentValue
 	bc.Parent=bar
 	local fill=Instance.new("Frame")
 	fill.Size=UDim2.new(0,0,1,0)
-	fill.BackgroundColor3=Color3.fromRGB(0,180,120)
+	fill.BackgroundColor3=BTN_ON_COLOR
 	fill.BorderSizePixel=0
 	fill.Active=false
 	fill.ZIndex=6
@@ -370,7 +408,7 @@ modeLabel.Size=UDim2.new(0,32,0,22)
 modeLabel.Position=UDim2.new(0,0,0,0)
 modeLabel.BackgroundTransparency=1
 modeLabel.Text="Mode:"
-modeLabel.TextColor3=Color3.fromRGB(200,200,210)
+modeLabel.TextColor3=TEXT_SUB
 modeLabel.Font=Enum.Font.GothamBold
 modeLabel.TextSize=FS_SMALL
 modeLabel.TextXAlignment=Enum.TextXAlignment.Left
@@ -424,7 +462,7 @@ perfNote.Size=UDim2.new(1,0,0,30)
 perfNote.Position=UDim2.new(0,0,0,PERF_TOP+PERF_STEP*2+6)
 perfNote.BackgroundTransparency=1
 perfNote.Text="Optimizer: 全体軽量化\nUnWalk: キャラ固定"
-perfNote.TextColor3=Color3.fromRGB(150,150,160)
+perfNote.TextColor3=Color3.fromRGB(150,145,175)
 perfNote.Font=Enum.Font.Gotham
 perfNote.TextSize=FS_SMALL
 perfNote.TextWrapped=true
@@ -437,7 +475,7 @@ perfNote.Parent=perfPage
 local grabWindow=Instance.new("Frame")
 grabWindow.Size=UDim2.new(0,230,0,320)
 grabWindow.Position=UDim2.new(0.5,-350,0.5,-160)
-grabWindow.BackgroundColor3=Color3.fromRGB(35,35,42)
+grabWindow.BackgroundColor3=PANEL_BG
 grabWindow.BorderSizePixel=0
 grabWindow.Active=true
 grabWindow.ClipsDescendants=true
@@ -446,21 +484,35 @@ grabWindow.ZIndex=20
 grabWindow.Parent=screenGui
 
 local grabWindowCorner=Instance.new("UICorner")
-grabWindowCorner.CornerRadius=UDim.new(0,8)
+grabWindowCorner.CornerRadius=UDim.new(0,10)
 grabWindowCorner.Parent=grabWindow
+
+local grabWindowStroke=Instance.new("UIStroke")
+grabWindowStroke.Color=STROKE_COLOR
+grabWindowStroke.Thickness=1.5
+grabWindowStroke.Transparency=0.55
+grabWindowStroke.Parent=grabWindow
 
 local grabTitleBar=Instance.new("Frame")
 grabTitleBar.Name="GrabTitleBar"
 grabTitleBar.Size=UDim2.new(1,0,0,24)
-grabTitleBar.BackgroundColor3=Color3.fromRGB(150,90,200)
+grabTitleBar.BackgroundColor3=Color3.fromRGB(120,60,200)
 grabTitleBar.BorderSizePixel=0
 grabTitleBar.Active=true
 grabTitleBar.ZIndex=21
 grabTitleBar.Parent=grabWindow
 
 local grabTitleCorner=Instance.new("UICorner")
-grabTitleCorner.CornerRadius=UDim.new(0,8)
+grabTitleCorner.CornerRadius=UDim.new(0,10)
 grabTitleCorner.Parent=grabTitleBar
+
+local grabTitleGrad=Instance.new("UIGradient")
+grabTitleGrad.Color=ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(175,95,240)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(90,42,155)),
+})
+grabTitleGrad.Rotation=45
+grabTitleGrad.Parent=grabTitleBar
 
 local grabTitleLabel=Instance.new("TextLabel")
 grabTitleLabel.Size=UDim2.new(1,-36,1,0)
@@ -499,7 +551,7 @@ grabModeTitle.Size=UDim2.new(0,210,0,16)
 grabModeTitle.Position=UDim2.new(0,6,0,30)
 grabModeTitle.BackgroundTransparency=1
 grabModeTitle.Text="Grab Mode:"
-grabModeTitle.TextColor3=Color3.fromRGB(200,200,210)
+grabModeTitle.TextColor3=TEXT_SUB
 grabModeTitle.Font=Enum.Font.GothamBold
 grabModeTitle.TextSize=FS
 grabModeTitle.TextXAlignment=Enum.TextXAlignment.Left
@@ -513,10 +565,10 @@ local grabModeTargetBtn=makeButton(grabWindow,"Target",117,48,105,26,BTN_OFF_COL
 local targetDisplayLabel=Instance.new("TextLabel")
 targetDisplayLabel.Size=UDim2.new(1,-12,0,22)
 targetDisplayLabel.Position=UDim2.new(0,6,0,80)
-targetDisplayLabel.BackgroundColor3=Color3.fromRGB(45,45,52)
+targetDisplayLabel.BackgroundColor3=Color3.fromRGB(35,30,48)
 targetDisplayLabel.BorderSizePixel=0
 targetDisplayLabel.Text="Target: (未選択)"
-targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
+targetDisplayLabel.TextColor3=TEXT_SUB
 targetDisplayLabel.Font=Enum.Font.GothamBold
 targetDisplayLabel.TextSize=FS
 targetDisplayLabel.Active=false
@@ -533,10 +585,10 @@ local clearTargetBtn=makeButton(grabWindow,"Clear",117,108,105,26,BTN_OFF_COLOR)
 local targetListFrame=Instance.new("ScrollingFrame")
 targetListFrame.Size=UDim2.new(1,-12,1,-146)
 targetListFrame.Position=UDim2.new(0,6,0,142)
-targetListFrame.BackgroundColor3=Color3.fromRGB(45,45,52)
+targetListFrame.BackgroundColor3=Color3.fromRGB(35,30,48)
 targetListFrame.BorderSizePixel=0
 targetListFrame.ScrollBarThickness=5
-targetListFrame.ScrollBarImageColor3=Color3.fromRGB(0,180,120)
+targetListFrame.ScrollBarImageColor3=BTN_ON_COLOR
 targetListFrame.CanvasSize=UDim2.new(0,0,0,0)
 targetListFrame.Active=true
 targetListFrame.ZIndex=22
@@ -572,7 +624,7 @@ local movementPanel=Instance.new("Frame")
 movementPanel.Name="MovementPanel"
 movementPanel.Size=UDim2.new(0,movementPanelW,0,movementPanelH)
 movementPanel.Position=UDim2.new(1,-movementPanelW-10,0.5,-movementPanelH/2+MOVEMENT_DOWN_OFFSET)
-movementPanel.BackgroundColor3=Color3.fromRGB(25,25,30)
+movementPanel.BackgroundColor3=PANEL_BG2
 movementPanel.BackgroundTransparency=0.25
 movementPanel.BorderSizePixel=0
 movementPanel.Active=true
@@ -584,7 +636,7 @@ movementCorner.CornerRadius=UDim.new(0,8)
 movementCorner.Parent=movementPanel
 
 local movementStroke=Instance.new("UIStroke")
-movementStroke.Color=Color3.fromRGB(0,180,220)
+movementStroke.Color=Color3.fromRGB(200,100,255)
 movementStroke.Thickness=1.5
 movementStroke.Transparency=0.3
 movementStroke.Parent=movementPanel
@@ -594,7 +646,7 @@ movementTitle.Size=UDim2.new(1,0,0,MOVEMENT_TITLE_H)
 movementTitle.Position=UDim2.new(0,0,0,0)
 movementTitle.BackgroundTransparency=1
 movementTitle.Text="Movement"
-movementTitle.TextColor3=Color3.fromRGB(0,200,255)
+movementTitle.TextColor3=ACCENT
 movementTitle.Font=Enum.Font.GothamBold
 movementTitle.TextSize=FS_SMALL
 movementTitle.TextXAlignment=Enum.TextXAlignment.Center
@@ -637,7 +689,7 @@ local laggerPanel=Instance.new("Frame")
 laggerPanel.Name="LaggerPanel"
 laggerPanel.Size=UDim2.new(0,laggerPanelW,0,laggerPanelH)
 laggerPanel.Position=UDim2.new(1,-laggerPanelW-10,0.5,-movementPanelH/2+MOVEMENT_DOWN_OFFSET-laggerPanelH-8)
-laggerPanel.BackgroundColor3=Color3.fromRGB(25,25,30)
+laggerPanel.BackgroundColor3=PANEL_BG2
 laggerPanel.BackgroundTransparency=0.25
 laggerPanel.BorderSizePixel=0
 laggerPanel.Active=true
@@ -659,7 +711,7 @@ laggerTitle.Size=UDim2.new(1,0,0,LAGGER_TITLE_H)
 laggerTitle.Position=UDim2.new(0,0,0,0)
 laggerTitle.BackgroundTransparency=1
 laggerTitle.Text="Lagger"
-laggerTitle.TextColor3=Color3.fromRGB(220,100,255)
+laggerTitle.TextColor3=Color3.fromRGB(255,120,220)
 laggerTitle.Font=Enum.Font.GothamBold
 laggerTitle.TextSize=FS_SMALL
 laggerTitle.TextXAlignment=Enum.TextXAlignment.Center
@@ -688,7 +740,7 @@ statusLabel.Size=UDim2.new(1,-12,0,14)
 statusLabel.Position=UDim2.new(0,6,1,-18)
 statusLabel.BackgroundTransparency=1
 statusLabel.Text=""
-statusLabel.TextColor3=Color3.fromRGB(180,180,190)
+statusLabel.TextColor3=TEXT_SUB
 statusLabel.Font=Enum.Font.Gotham
 statusLabel.TextSize=FS_SMALL
 statusLabel.TextXAlignment=Enum.TextXAlignment.Left
@@ -2155,6 +2207,8 @@ end
 
 function F.checkInvisibleAutoDisable()
 	if not S.invisibleEnabled then return end
+	-- ★ Auto Invis on Steal が有効な時だけ自動解除する（手動 Invisible では解除しない）
+	if not S.autoInvisOnStealEnabled then return end
 	if S.isTeleporting then return end
 	if S.bypassInProgress then return end
 	if S.invisibleSuspend then return end
@@ -3030,14 +3084,15 @@ function F.autoStealAllLoop()
 			if not char or not root or not humanoid then
 				task.wait(0.3)
 			else
-				F.maybeAutoInvisForSteal()
-
 				local prompt, dist, promptPos = F.findClosestPrompt(anchorPos, CONST.AUTO_STEAL_MAX_RADIUS, {
 					skipFusing = true,
 					skipRecentPlayers = true,
 				})
 
 				if prompt then
+					-- ★ Auto Invis: 盗むプロンプトが見つかってから発動（近づくだけでは発動しない）
+					F.maybeAutoInvisForSteal()
+
 					local successReturnPos = nil
 					if not firstStealDone and S.respawnTPPosition then
 						successReturnPos = S.respawnTPPosition
