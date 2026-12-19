@@ -937,8 +937,8 @@ local CONST={
 	BYPASS_HOLD_TIME=2.0,
 	BYPASS_WAIT_TIME=1.0,          -- ★ Forward TP: 1秒待機
 	BYPASS_WALK_SPEED=80,          -- ★ Forward TP: speed 80
-	BYPASS_SPIN_DURATION=2.0,      -- ★ Insta Steal: 2秒スピン
-	BYPASS_SPIN_SPEED=10,          -- ★ Insta Steal: speed 10 rad/s
+	BYPASS_SPIN_DURATION=0.7,      -- ★ 0.7秒スピン（旧2.0）
+	BYPASS_SPIN_SPEED=5,           -- ★ ゆっくり（旧10）
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
 	TWEEN_ARC_ALTITUDE=250,
 	AUTO_GRAB_STEAL_TIMEOUT=1.5,
@@ -1794,7 +1794,7 @@ function F.createGhost()
 	end
 end
 
--- ★ 変更: Transparency=1 で全プレイヤーに透明化（LocalTransparencyModifierだけでは不完全）
+-- ★ 変更: Transparency=1 で全プレイヤーに透明化
 function F.hideRealCharacterLocally(char)
 	for _,desc in ipairs(char:GetDescendants()) do
 		if desc:IsA("BasePart") then
@@ -1969,7 +1969,15 @@ function F.updateInvisibleAnimations(isMoving, isInAir)
 	end
 end
 
--- ★ 変更: ゴーストと本体は同じ位置（地下、下向き）
+-- ★ 新規: 正しいローカルオフセットでカメラを地上（virtualPos）に配置
+function F.applyInvisibleCameraOffset(humanoid)
+	if not humanoid then return end
+	local yaw = S.invisibleFaceYaw or 0
+	local depth = S.invisibleDepth or CONST.INVISIBLE_DEPTH
+	humanoid.CameraOffset = Vector3.new(-depth * math.sin(yaw), 0, depth * math.cos(yaw))
+end
+
+-- ★ 変更: ゴーストを地上（virtualPos）に配置、通常の向き
 function F.updateGhostFromReal()
 	if not S.invisibleGhostFolder or not S.invisibleGhostFolder.Parent then return end
 	local virtualPos=S.invisibleVirtualPos
@@ -1979,13 +1987,13 @@ function F.updateGhostFromReal()
 	local root=char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	local yaw=S.invisibleFaceYaw or 0
-	local realPos = virtualPos - Vector3.new(0, S.invisibleDepth, 0)
-	local downRoot = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, yaw, 0)
+	-- ★ ゴーストは地上 (virtualPos)、通常の向き（yaw のみ）
+	local ghostRoot = CFrame.new(virtualPos) * CFrame.Angles(0, yaw, 0)
 	local rootCF=root.CFrame
 	for realPart,ghostPart in pairs(S.invisibleGhostParts) do
 		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
 			local offset=rootCF:ToObjectSpace(realPart.CFrame)
-			ghostPart.CFrame=downRoot * offset
+			ghostPart.CFrame=ghostRoot * offset
 		end
 	end
 end
@@ -2066,7 +2074,7 @@ function F.startInvisibleLoop()
 		local isMoving = F.updateInvisibleMovement(humanoid, dt)
 
 		if S.surfaceForTool then
-			-- ★ ツール装備時は本体を地上（virtualPos）に表示、見える状態
+			-- ツール装備時は本体を地上に表示、見える状態
 			root.CFrame = CFrame.new(S.invisibleVirtualPos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
 			root.AssemblyLinearVelocity = Vector3.zero
 			root.AssemblyAngularVelocity = Vector3.zero
@@ -2088,12 +2096,13 @@ function F.startInvisibleLoop()
 			end
 		end
 
-		-- ★ 変更: 本体は地下、下向き、CameraOffsetでプレイヤー視点は地上
+		-- 本体は地下、下向き、カメラは正しいオフセットで地上へ
 		local realPos = S.invisibleVirtualPos - Vector3.new(0, S.invisibleDepth, 0)
 		root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw or 0, 0)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
-		humanoid.CameraOffset = Vector3.new(0, S.invisibleDepth, 0)
+		-- ★ 正しいカメラオフセット計算で地上視点に
+		F.applyInvisibleCameraOffset(humanoid)
 		F.disableDangerStates(humanoid)
 		if humanoid.Health<humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
 		if humanoid.WalkSpeed ~= S.currentWalkSpeed then
@@ -2472,7 +2481,7 @@ function F.doBypassGlitch(char, root)
 	end
 end
 
--- ★ 新規: Bypass mode時の Insta Steal 用スピン（その場で回転、位置は保持）
+-- ★ スピン（その場で回転、位置保持）
 function F.spinInPlace(root, duration, angularSpeed)
 	duration = duration or CONST.BYPASS_SPIN_DURATION
 	angularSpeed = angularSpeed or CONST.BYPASS_SPIN_SPEED
@@ -2492,7 +2501,7 @@ function F.spinInPlace(root, duration, angularSpeed)
 	end
 end
 
--- Bypass mode時の Forward TP 用 Walk Forward
+-- Walk Forward Hold（1秒待機 → speed80 で進行方向）
 function F.walkForwardHold(root, originPos, waitTime, walkSpeed)
 	waitTime = waitTime or CONST.BYPASS_WAIT_TIME
 	walkSpeed = walkSpeed or CONST.BYPASS_WALK_SPEED
@@ -2506,7 +2515,6 @@ function F.walkForwardHold(root, originPos, waitTime, walkSpeed)
 	if lookDir.Magnitude < 0.001 then lookDir = Vector3.new(0, 0, -1) end
 	lookDir = lookDir.Unit
 
-	-- 待機フェーズ
 	if waitTime and waitTime > 0 then
 		local holdStart = os.clock()
 		local holdPos = root.Position
@@ -2532,7 +2540,6 @@ function F.walkForwardHold(root, originPos, waitTime, walkSpeed)
 
 		local newX = startPos.X + dir.X * walkedDist
 		local newZ = startPos.Z + dir.Z * walkedDist
-		-- ★ Y座標保持
 		local newPos = Vector3.new(newX, startPos.Y, newZ)
 		root.CFrame = CFrame.new(newPos, newPos + dir)
 		root.AssemblyLinearVelocity = Vector3.zero
@@ -2542,7 +2549,7 @@ function F.walkForwardHold(root, originPos, waitTime, walkSpeed)
 	end
 end
 
--- Auto Steal All用の Walk Back（元の位置へ歩いて戻る）
+-- Walk Back Hold（元の位置へ歩いて戻る）
 function F.walkBackHold(root, originPos, holdTime)
 	local startPos = root.Position
 	local displacement = originPos - startPos
@@ -3192,6 +3199,7 @@ function F.holdPosition(root,lookDir,holdTime)
 	root.AssemblyAngularVelocity=Vector3.zero
 end
 
+-- ★ 変更: CameraOffset を正しく計算
 function F.doInstantTeleport(char,root,targetPos)
 	local humanoid=char:FindFirstChildOfClass("Humanoid")
 	if humanoid then F.disableDangerStates(humanoid) end
@@ -3204,13 +3212,13 @@ function F.doInstantTeleport(char,root,targetPos)
 		S.invisibleVirtualPos=targetPos
 		S.invisibleVirtualVelY=0
 		S.invisibleFaceYaw=math.atan2(-lookDir.X, -lookDir.Z)
-		-- ★ 本体は地下、下向き
 		local realPos = targetPos - Vector3.new(0, S.invisibleDepth, 0)
 		root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw, 0)
 		root.AssemblyLinearVelocity=Vector3.zero
 		root.AssemblyAngularVelocity=Vector3.zero
 		if humanoid then
-			humanoid.CameraOffset = Vector3.new(0, S.invisibleDepth, 0)
+			-- ★ 正しいカメラオフセット
+			F.applyInvisibleCameraOffset(humanoid)
 			F.restoreStates(humanoid)
 		end
 		F.updateGhostFromReal()
@@ -3225,6 +3233,7 @@ function F.doInstantTeleport(char,root,targetPos)
 	if humanoid then F.restoreStates(humanoid) end
 end
 
+-- ★ 変更: CameraOffset を正しく計算
 function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 	local humanoid=char:FindFirstChildOfClass("Humanoid")
 	if not humanoid then return end
@@ -3259,13 +3268,12 @@ function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 			local curPos=startPos:Lerp(targetPos,eased)
 			S.invisibleVirtualPos=curPos
 			S.invisibleVirtualVelY=0
-			-- ★ 本体は地下、下向き
 			local realPos = curPos - Vector3.new(0, S.invisibleDepth, 0)
 			root.CFrame = CFrame.new(realPos) * CFrame.Angles(-math.pi/2, S.invisibleFaceYaw, 0)
 			root.AssemblyLinearVelocity=Vector3.zero
 			root.AssemblyAngularVelocity=Vector3.zero
 			if humanoid then
-				humanoid.CameraOffset = Vector3.new(0, S.invisibleDepth, 0)
+				F.applyInvisibleCameraOffset(humanoid)
 			end
 			F.updateGhostFromReal()
 			if alpha>=1 then
@@ -3389,7 +3397,7 @@ function F.instantSteal()
 	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
 	S.isTeleporting=true
 
-	-- ★ Bypass mode時: TP → prompt → ぐるぐる回る（両モード共通）
+	-- ★ Bypass mode時: TP → prompt → 0.7秒ゆっくりスピン → auto return
 	if S.bypassModeEnabled and not S.invisibleEnabled then
 		F.doInstantTeleport(char, root, resolvedPos)
 		if player.Character ~= char then S.isTeleporting = false; return end
@@ -3397,7 +3405,6 @@ function F.instantSteal()
 		if player.Character == char then
 			F.spinInPlace(root, CONST.BYPASS_SPIN_DURATION, CONST.BYPASS_SPIN_SPEED)
 		end
-		-- Auto return 対応
 		if S.autoReturnEnabled and player.Character == char then
 			task.spawn(function()
 				task.wait(CONST.AUTO_RETURN_DELAY)
@@ -3415,7 +3422,6 @@ function F.instantSteal()
 		return
 	end
 
-	-- 非bypass: 既存フロー
 	local function doAutoReturnIfNeeded()
 		if not S.autoReturnEnabled then
 			S.isTeleporting=false
@@ -3484,7 +3490,6 @@ function F.forwardTeleport()
 	local targetPos=basePos+forward*FORWARD_TP_DISTANCE
 	S.isTeleporting=true
 
-	-- ★ Bypass mode時: TP → 1秒待機 → speed80で進行方向へ歩く
 	if S.bypassModeEnabled and not S.invisibleEnabled then
 		F.doInstantTeleport(char, root, targetPos)
 		if player.Character == char then
