@@ -1,7 +1,7 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v1.7
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v1.8
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
---  ※ 別途 ServerScriptService に Invisible v2 用 ServerScript が必要
+--  ※ ServerScript 不要
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
 
@@ -164,7 +164,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v1.7 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v1.8 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.GothamBlack
@@ -1022,6 +1022,18 @@ local S={
 	lastValidGroundY=nil,
 	invisV2Enabled=SAVED.invisV2Enabled or false,
 	invisV2Distance=10,
+	invisV2Height=200,
+	invisV2GroundPos=nil,
+	invisV2VelY=0,
+	invisV2FaceYaw=0,
+	invisV2GhostFolder=nil,
+	invisV2GhostParts={},
+	invisV2GhostOffsets={},
+	invisV2SavedPartProps={},
+	invisV2HeartbeatConn=nil,
+	invisV2JumpConn=nil,
+	invisV2DescConn=nil,
+	invisV2SavedMaxHealth=nil,
 }
 
 local CONST={
@@ -1056,14 +1068,16 @@ local CONST={
 	BYPASS_HOLD_TIME=2.0,
 	BYPASS_WAIT_TIME=1.0,
 	BYPASS_WALK_SPEED=80,
-	BYPASS_SPIN_DURATION=0.7,
-	BYPASS_SPIN_SPEED=5,
+	BYPASS_SPIN_DURATION=1.2,
+	BYPASS_SPIN_SPEED=2,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
 	BYPASS_FORWARD_TWEEN_DELAY=0.3,
 	ANTI_RAGDOLL_HIGH_SPEED=100,
 	ANTI_RAGDOLL_RESTORE_DIST=10,
 	TWEEN_ARC_ALTITUDE=250,
 	AUTO_GRAB_STEAL_TIMEOUT=1.5,
+	INVISIBLE_V2_HEIGHT=200,
+	INVISIBLE_V2_EYE_LEVEL=1.5,
 }
 
 local F={}
@@ -1178,7 +1192,6 @@ function F.updateToggle(btn,label,enabled)
 	btn.Text=label..(enabled and ": ON" or ": OFF")
 	btn.BackgroundColor3=enabled and BTN_ON or BTN_OFF
 end
--- ★ Invisible ボタン: 3状態 (OFF / V1 / V2)
 function F.updateInvisibleButton()
 	if not UI.invisibleBtn then return end
 	local text, color
@@ -1392,7 +1405,6 @@ function F.optPark(f,inst)
 		end
 	end)
 end
--- ★ サーバー作成の V2 ゴーストも検出
 function F.isGhostInstance(inst):boolean
 	if S.invisibleGhostFolder then
 		local ok,res=pcall(function()
@@ -1400,17 +1412,13 @@ function F.isGhostInstance(inst):boolean
 		end)
 		if ok and res then return true end
 	end
-	local ok,res=pcall(function()
-		local p = inst
-		while p and p ~= workspace do
-			if p:IsA("Folder") and p.Name:sub(1, 10) == "MroxGhost_" then
-				return true
-			end
-			p = p.Parent
-		end
-		return false
-	end)
-	return ok and res
+	if S.invisV2GhostFolder then
+		local ok,res=pcall(function()
+			return inst==S.invisV2GhostFolder or inst:IsDescendantOf(S.invisV2GhostFolder)
+		end)
+		if ok and res then return true end
+	end
+	return false
 end
 function F.optIsPlayerCharacter(inst):boolean
 	if F.isGhostInstance(inst) then return true end
@@ -1812,6 +1820,7 @@ function F.makeRayParams():RaycastParams
 	params.FilterType=Enum.RaycastFilterType.Exclude
 	local list={}
 	if S.invisibleGhostFolder then table.insert(list,S.invisibleGhostFolder) end
+	if S.invisV2GhostFolder then table.insert(list,S.invisV2GhostFolder) end
 	for _,plr in ipairs(Players:GetPlayers()) do
 		if plr.Character then table.insert(list,plr.Character) end
 	end
@@ -2378,7 +2387,6 @@ function F.startInvisibleLoop()
 end
 
 function F.setInvisible(enabled)
-	-- ★ V2がONの時はV1をONにできない
 	if enabled and S.invisV2Enabled then
 		F.setInvisibleV2(false)
 	end
@@ -2471,11 +2479,252 @@ function F.setInvisible(enabled)
 	end
 end
 
--- ===== Invisible V2 (Server-replicated) =====
--- ★ サーバースクリプトに RemoteEvent で依頼する方式に変更
--- サーバーが ghost 作成 + キャラ透明化 → 全プレイヤーに反映される
+-- ===== Invisible V2 (上空Y+200 + ゴースト地上 + 地上視点) =====
+function F.destroyInvisV2Ghost()
+	if S.invisV2GhostFolder then
+		pcall(function() S.invisV2GhostFolder:Destroy() end)
+		S.invisV2GhostFolder=nil
+	end
+	S.invisV2GhostParts={}
+	S.invisV2GhostOffsets={}
+end
+
+function F.restoreRealCharacterForV2()
+	for inst,props in pairs(S.invisV2SavedPartProps) do
+		pcall(function()
+			if inst and inst.Parent then
+				if inst:IsA("BasePart") then
+					inst.Transparency=props.transparency or 0
+					inst.LocalTransparencyModifier=props.ltm or 0
+					inst.CanCollide=props.canCollide~=false
+				elseif inst:IsA("Decal") or inst:IsA("Texture") then
+					inst.Transparency=props.transparency or 0
+				end
+			end
+		end)
+	end
+	S.invisV2SavedPartProps={}
+end
+
+function F.createInvisV2Ghost()
+	F.destroyInvisV2Ghost()
+	local char=player.Character
+	if not char then return end
+	local folder=Instance.new("Folder")
+	folder.Name="MroxInvisV2Ghost_"..player.Name
+	folder.Parent=workspace
+	S.invisV2GhostFolder=folder
+	S.invisV2GhostParts={}
+	S.invisV2GhostOffsets={}
+	S.invisV2SavedPartProps={}
+
+	local seen={}
+	local function cloneOne(realPart)
+		if seen[realPart] then return end
+		if not realPart:IsA("BasePart") then return end
+		seen[realPart]=true
+		local ghost=realPart:Clone()
+		ghost.Name="V2_"..realPart.Name
+		ghost.Anchored=true
+		ghost.CanCollide=false
+		ghost.CanTouch=false
+		ghost.CanQuery=false
+		ghost.Massless=true
+		ghost.LocalTransparencyModifier=0
+		ghost.Transparency=realPart.Transparency
+		for _,d in ipairs(ghost:GetDescendants()) do
+			if d:IsA("BaseScript") or d:IsA("LocalScript") or d:IsA("ModuleScript")
+			   or d:IsA("JointInstance") or d:IsA("Constraint")
+			   or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
+				d:Destroy()
+			end
+		end
+		ghost.Parent=folder
+		S.invisV2GhostParts[realPart]=ghost
+	end
+
+	for _,desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			cloneOne(desc)
+		end
+	end
+end
+
+function F.buildInvisV2GhostOffsets()
+	local char=player.Character
+	if not char then return end
+	local root=char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local yaw=S.invisV2FaceYaw or 0
+	local refPos=S.invisV2GroundPos or root.Position
+	local virtualRef=CFrame.new(refPos) * CFrame.Angles(0, yaw, 0)
+	S.invisV2GhostOffsets={}
+	for realPart,ghostPart in pairs(S.invisV2GhostParts) do
+		if realPart and realPart.Parent then
+			S.invisV2GhostOffsets[realPart]=virtualRef:ToObjectSpace(realPart.CFrame)
+		end
+	end
+end
+
+function F.hideRealCharacterForV2(char)
+	for _,desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			if S.invisV2SavedPartProps[desc]==nil then
+				S.invisV2SavedPartProps[desc]={
+					transparency=desc.Transparency,
+					ltm=desc.LocalTransparencyModifier,
+					canCollide=desc.CanCollide,
+				}
+			end
+			desc.Transparency=1
+			desc.LocalTransparencyModifier=0
+		elseif desc:IsA("Decal") or desc:IsA("Texture") then
+			if S.invisV2SavedPartProps[desc]==nil then
+				S.invisV2SavedPartProps[desc]={transparency=desc.Transparency}
+			end
+			desc.Transparency=1
+		end
+	end
+end
+
+function F.updateInvisV2GhostFromReal()
+	if not S.invisV2GhostFolder or not S.invisV2GhostFolder.Parent then return end
+	local groundPos=S.invisV2GroundPos
+	if not groundPos then return end
+	local yaw=S.invisV2FaceYaw or 0
+	local ghostRoot=CFrame.new(groundPos) * CFrame.Angles(0, yaw, 0)
+
+	if not S.invisV2GhostOffsets or next(S.invisV2GhostOffsets)==nil then
+		local char=player.Character
+		local root=char and char:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+		local rootCF=root.CFrame
+		for realPart,ghostPart in pairs(S.invisV2GhostParts) do
+			if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
+				local offset=rootCF:ToObjectSpace(realPart.CFrame)
+				ghostPart.CFrame=ghostRoot * offset
+			end
+		end
+		return
+	end
+
+	local lowestBottom=math.huge
+	for realPart,ghostPart in pairs(S.invisV2GhostParts) do
+		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
+			local offset=S.invisV2GhostOffsets[realPart]
+			if offset then
+				local pos=(ghostRoot * offset).Position
+				local bottom=pos.Y - realPart.Size.Y/2
+				if bottom<lowestBottom then lowestBottom=bottom end
+			end
+		end
+	end
+
+	local groundY=groundPos.Y - CONST.GROUND_OFFSET
+	local adjust=0
+	if lowestBottom<math.huge then
+		adjust=groundY - lowestBottom
+		adjust=math.clamp(adjust, -3, 3)
+	end
+	local adjustedRoot=ghostRoot + Vector3.new(0, adjust, 0)
+
+	for realPart,ghostPart in pairs(S.invisV2GhostParts) do
+		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
+			local offset=S.invisV2GhostOffsets[realPart]
+			if offset then
+				ghostPart.CFrame=adjustedRoot * offset
+			end
+		end
+	end
+end
+
+function F.updateInvisV2Movement(humanoid, dt)
+	local moveDir=humanoid.MoveDirection
+	local walkSpeed=S.currentWalkSpeed
+	local isMoving=false
+	if moveDir.Magnitude>0 then
+		local horiz=Vector3.new(moveDir.X,0,moveDir.Z)
+		if horiz.Magnitude>0.01 then
+			isMoving=true
+			horiz=horiz.Unit
+			local moveDist=walkSpeed*dt
+			local params=F.makeRayParams()
+			local hit=workspace:Raycast(S.invisV2GroundPos, horiz*(moveDist+CONST.WALL_BUFFER), params)
+			local blocked=false
+			if hit and hit.Instance and hit.Instance:IsA("BasePart") and hit.Instance.CanCollide then
+				if hit.Normal:Dot(horiz) < CONST.WALL_FACING_DOT then
+					blocked=true
+				end
+			end
+			if blocked then
+				local allowed=math.max(0, hit.Distance - CONST.WALL_BUFFER)
+				if allowed>0.01 then
+					S.invisV2GroundPos=S.invisV2GroundPos + horiz*math.min(moveDist, allowed)
+				end
+			else
+				S.invisV2GroundPos=S.invisV2GroundPos + horiz*moveDist
+			end
+			S.invisV2FaceYaw=math.atan2(-horiz.X, -horiz.Z)
+		end
+	end
+	S.invisV2VelY = (S.invisV2VelY or 0) - 196.2*dt
+	S.invisV2GroundPos = S.invisV2GroundPos + Vector3.new(0, S.invisV2VelY*dt, 0)
+	local groundY = F.resolveVirtualGround(S.invisV2GroundPos)
+	if S.invisV2GroundPos.Y <= groundY then
+		S.invisV2GroundPos = Vector3.new(S.invisV2GroundPos.X, groundY, S.invisV2GroundPos.Z)
+		S.invisV2VelY = 0
+	end
+	if S.invisV2GroundPos.Y < CONST.VIRTUAL_MIN_Y then
+		S.invisV2GroundPos = Vector3.new(S.invisV2GroundPos.X, CONST.VIRTUAL_MIN_Y, S.invisV2GroundPos.Z)
+		S.invisV2VelY = 0
+	end
+	return isMoving
+end
+
+function F.startInvisV2Loop()
+	if S.invisV2HeartbeatConn then S.invisV2HeartbeatConn:Disconnect() end
+	S.invisV2HeartbeatConn=RunService.Heartbeat:Connect(function(dt)
+		if not S.invisV2Enabled then return end
+		local char=player.Character
+		if not char then return end
+		local humanoid=char:FindFirstChildOfClass("Humanoid")
+		local root=char:FindFirstChild("HumanoidRootPart")
+		if not humanoid or not root then return end
+
+		if S.isTeleporting then return end
+		if S.bypassInProgress then return end
+
+		if not S.invisV2GroundPos then
+			S.invisV2GroundPos=root.Position
+			S.invisV2VelY=0
+		end
+
+		local isMoving = F.updateInvisV2Movement(humanoid, dt)
+
+		local airPos = S.invisV2GroundPos + Vector3.new(0, S.invisV2Height, 0)
+		root.CFrame = CFrame.new(airPos) * CFrame.Angles(0, S.invisV2FaceYaw or 0, 0)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+
+		local eyeOffset = Vector3.new(0, -(S.invisV2Height) + CONST.INVISIBLE_V2_EYE_LEVEL, 0)
+		local ok, localOffset = pcall(function()
+			return root.CFrame:VectorToObjectSpace(eyeOffset)
+		end)
+		if ok and localOffset then
+			humanoid.CameraOffset = localOffset
+		end
+
+		F.disableDangerStates(humanoid)
+		if humanoid.Health<humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
+		if humanoid.WalkSpeed ~= S.currentWalkSpeed then
+			humanoid.WalkSpeed = S.currentWalkSpeed
+		end
+
+		F.updateInvisV2GhostFromReal()
+	end)
+end
+
 function F.setInvisibleV2(enabled)
-	-- ★ V1がONの時はV1をOFFにする
 	if enabled and S.invisibleEnabled then
 		F.setInvisible(false)
 	end
@@ -2483,23 +2732,79 @@ function F.setInvisibleV2(enabled)
 	F.refreshToggles()
 	F.persistConfig()
 
-	local remote = ReplicatedStorage:FindFirstChild("MroxInvisV2Remote")
-	if not remote then
-		if enabled then
-			F.setStatus("Server remote がありません (V2には ServerScript が必要)",Color3.fromRGB(255,100,100))
+	if S.invisV2HeartbeatConn then
+		S.invisV2HeartbeatConn:Disconnect()
+		S.invisV2HeartbeatConn=nil
+	end
+	if S.invisV2JumpConn then
+		S.invisV2JumpConn:Disconnect()
+		S.invisV2JumpConn=nil
+	end
+
+	local char=player.Character
+	local root=char and char:FindFirstChild("HumanoidRootPart")
+	local humanoid=char and char:FindFirstChildOfClass("Humanoid")
+
+	if enabled then
+		if not char or not root or not humanoid then
+			F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100))
 			S.invisV2Enabled=false
 			F.refreshToggles()
 			F.persistConfig()
+			return
 		end
-		return
-	end
 
-	if enabled then
-		remote:FireServer("on", {distance = S.invisV2Distance})
-		F.setStatus("Invisible V2 ON (右にゴースト・全プレイヤーに反映)",Color3.fromRGB(255,100,180))
+		S.invisV2GroundPos = root.Position
+		local gy = F.resolveVirtualGround(S.invisV2GroundPos)
+		S.invisV2GroundPos = Vector3.new(S.invisV2GroundPos.X, gy, S.invisV2GroundPos.Z)
+		S.invisV2VelY = 0
+
+		local look=root.CFrame.LookVector
+		S.invisV2FaceYaw=math.atan2(-look.X, -look.Z)
+
+		S.invisV2SavedMaxHealth=humanoid.MaxHealth
+		pcall(function()
+			humanoid.MaxHealth=1e9
+			humanoid.Health=humanoid.MaxHealth
+		end)
+
+		F.createInvisV2Ghost()
+		F.buildInvisV2GhostOffsets()
+		F.hideRealCharacterForV2(char)
+
+		S.invisV2JumpConn=UserInputService.JumpRequest:Connect(function()
+			if not S.invisV2Enabled then return end
+			if (S.invisV2VelY or 0)==0 then
+				S.invisV2VelY=CONST.JUMP_VELOCITY
+			end
+		end)
+
+		F.startInvisV2Loop()
+		F.setStatus(("Invisible V2 ON (上空 %d / ゴースト地上)"):format(S.invisV2Height), Color3.fromRGB(255,100,180))
 	else
-		remote:FireServer("off")
-		F.setStatus("Invisible V2 OFF",Color3.fromRGB(180,180,190))
+		if char then
+			F.restoreRealCharacterForV2()
+			if root and S.invisV2GroundPos then
+				root.CFrame=CFrame.new(S.invisV2GroundPos)
+				root.AssemblyLinearVelocity=Vector3.zero
+				root.AssemblyAngularVelocity=Vector3.zero
+			end
+			if humanoid then
+				humanoid.CameraOffset=Vector3.new(0,0,0)
+				if S.invisV2SavedMaxHealth then
+					pcall(function()
+						humanoid.MaxHealth=S.invisV2SavedMaxHealth
+						if humanoid.Health>humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
+					end)
+					S.invisV2SavedMaxHealth=nil
+				end
+				F.restoreStates(humanoid)
+			end
+		end
+		F.destroyInvisV2Ghost()
+		S.invisV2GroundPos=nil
+		S.invisV2VelY=0
+		F.setStatus("Invisible V2 OFF", Color3.fromRGB(180,180,190))
 	end
 end
 
@@ -2589,6 +2894,9 @@ end
 function F.getEffectivePosition()
 	if S.invisibleEnabled and S.invisibleVirtualPos then
 		return S.invisibleVirtualPos
+	end
+	if S.invisV2Enabled and S.invisV2GroundPos then
+		return S.invisV2GroundPos
 	end
 	local char=player.Character
 	if char then
@@ -3539,6 +3847,22 @@ function F.doInstantTeleport(char,root,targetPos)
 		return
 	end
 
+	if S.invisV2Enabled then
+		F.doBypassGlitch(char, root)
+		S.invisV2GroundPos=targetPos
+		S.invisV2VelY=0
+		S.invisV2FaceYaw=math.atan2(-lookDir.X, -lookDir.Z)
+		local airPos = targetPos + Vector3.new(0, S.invisV2Height, 0)
+		root.CFrame = CFrame.new(airPos) * CFrame.Angles(0, S.invisV2FaceYaw, 0)
+		root.AssemblyLinearVelocity=Vector3.zero
+		root.AssemblyAngularVelocity=Vector3.zero
+		if humanoid then
+			F.restoreStates(humanoid)
+		end
+		F.updateInvisV2GhostFromReal()
+		return
+	end
+
 	root.CFrame=CFrame.new(targetPos,targetPos+lookDir)
 	root.AssemblyLinearVelocity=Vector3.zero
 	root.AssemblyAngularVelocity=Vector3.zero
@@ -3589,6 +3913,52 @@ function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 				F.applyInvisibleCameraOffset(humanoid, char, root)
 			end
 			F.updateGhostFromReal()
+			if alpha>=1 then
+				conn:Disconnect()
+				if S.activeConn==conn then S.activeConn=nil end
+				S.isTeleporting=false
+				S.lastTeleportTime=os.clock()
+				if onComplete then onComplete() end
+			end
+		end)
+		S.activeConn=conn
+		return
+	end
+
+	if S.invisV2Enabled then
+		F.doBypassGlitch(char, root)
+		local startPos=S.invisV2GroundPos or targetPos
+		local totalLen=(targetPos-startPos).Magnitude
+		if totalLen<0.01 then
+			F.doInstantTeleport(char,root,targetPos)
+			S.isTeleporting=false
+			S.lastTeleportTime=os.clock()
+			if onComplete then onComplete() end
+			return
+		end
+		local duration=math.max(0.05,totalLen/math.max(1,speed))
+		local startTime=os.clock()
+		local lookDir=Vector3.new(root.CFrame.LookVector.X,0,root.CFrame.LookVector.Z)
+		if lookDir.Magnitude<0.001 then lookDir=Vector3.new(0,0,-1) end
+		lookDir=lookDir.Unit
+		local conn
+		conn=RunService.Heartbeat:Connect(function()
+			if not S.invisV2Enabled or not player.Character or player.Character~=char then
+				conn:Disconnect()
+				if S.activeConn==conn then S.activeConn=nil end
+				S.isTeleporting=false
+				return
+			end
+			local alpha=math.clamp((os.clock()-startTime)/duration,0,1)
+			local eased=alpha*alpha*(3-2*alpha)
+			local curPos=startPos:Lerp(targetPos,eased)
+			S.invisV2GroundPos=curPos
+			S.invisV2VelY=0
+			local airPos = curPos + Vector3.new(0, S.invisV2Height, 0)
+			root.CFrame = CFrame.new(airPos) * CFrame.Angles(0, S.invisV2FaceYaw, 0)
+			root.AssemblyLinearVelocity=Vector3.zero
+			root.AssemblyAngularVelocity=Vector3.zero
+			F.updateInvisV2GhostFromReal()
 			if alpha>=1 then
 				conn:Disconnect()
 				if S.activeConn==conn then S.activeConn=nil end
@@ -3717,10 +4087,10 @@ function F.instantSteal()
 	end
 
 	local resolvedPos=F.resolveTargetPosition(tpTargetPos)
-	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
+	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or (S.invisV2Enabled and S.invisV2GroundPos) or root.Position
 	S.isTeleporting=true
 
-	if S.bypassModeEnabled and not S.invisibleEnabled then
+	if S.bypassModeEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
 		F.doInstantTeleport(char, root, resolvedPos)
 		if player.Character ~= char then S.isTeleporting = false; return end
 		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
@@ -3787,7 +4157,6 @@ function F.instantSteal()
 	end
 end
 
--- ★ Bypass Mode Forward TP: 1回TP → 短いクールタイム → tween で同距離
 function F.forwardTeleport()
 	local now=os.clock()
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
@@ -3809,11 +4178,11 @@ function F.forwardTeleport()
 	end
 	if forward.Magnitude<0.001 then forward=Vector3.new(0,0,-1) end
 	forward=forward.Unit
-	local basePos=S.invisibleEnabled and S.invisibleVirtualPos or root.Position
+	local basePos=S.invisibleEnabled and S.invisibleVirtualPos or (S.invisV2Enabled and S.invisV2GroundPos) or root.Position
 	local targetPos=basePos+forward*FORWARD_TP_DISTANCE
 	S.isTeleporting=true
 
-	if S.bypassModeEnabled and not S.invisibleEnabled then
+	if S.bypassModeEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
 		F.doInstantTeleport(char, root, targetPos)
 		S.isTeleporting = false
 		S.lastTeleportTime = os.clock()
@@ -3821,11 +4190,10 @@ function F.forwardTeleport()
 
 		local savedForward = forward
 		task.spawn(function()
-			-- ★ クールタイム短縮 (1.0 → 0.3)
 			task.wait(CONST.BYPASS_FORWARD_TWEEN_DELAY)
 			if player.Character ~= char then return end
 			if not S.bypassModeEnabled then return end
-			if S.invisibleEnabled then return end
+			if S.invisibleEnabled or S.invisV2Enabled then return end
 			if S.isTeleporting then return end
 			local curRoot = char:FindFirstChild("HumanoidRootPart")
 			if not curRoot then return end
@@ -3833,7 +4201,7 @@ function F.forwardTeleport()
 			local tweenTarget = curPos + savedForward * FORWARD_TP_DISTANCE
 			S.isTeleporting = true
 			F.setStatus("Forward TP (Bypass/Tween)...", Color3.fromRGB(0,180,255))
-			F.doTweenTeleport(char, curRoot, tweenTarget, S.currentSpeed, function()
+			F.doTweenTeleport(char, curRoot, tweenTarget, S.currentSpeed * 0.7, function()
 				S.isTeleporting = false
 				S.lastTeleportTime = os.clock()
 				F.setStatus(("Forward TP (Bypass/Tween): %.0f studs"):format(FORWARD_TP_DISTANCE*2), Color3.fromRGB(0,180,255))
@@ -4016,19 +4384,16 @@ if UI.infiniteJumpBtn then
 		end)
 	end)
 end
--- ★ Invisible: 3-state cycle (OFF → V1 → V2 → OFF)
+-- Invisible: 3-state cycle (OFF → V1 → V2 → OFF)
 if UI.invisibleBtn then
 	UI.invisibleBtn.MouseButton1Click:Connect(function()
 		pcall(function()
 			if S.invisibleEnabled then
-				-- V1 ON → V2 ON
 				F.setInvisible(false)
 				F.setInvisibleV2(true)
 			elseif S.invisV2Enabled then
-				-- V2 ON → OFF
 				F.setInvisibleV2(false)
 			else
-				-- OFF → V1 ON
 				F.setInvisible(true)
 			end
 		end)
@@ -4101,14 +4466,15 @@ if UI.resetConfigBtn then
 				UI.targetDisplayLabel.Text="Target: (未選択)"
 				UI.targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
 			end
-			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn","antiRagdollConn"}) do
+			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn","antiRagdollConn","invisV2HeartbeatConn","invisV2JumpConn","invisV2DescConn"}) do
 				if S[connName] then S[connName]:Disconnect(); S[connName]=nil end
 			end
 			F.unloadInvisibleAnimations()
 			F.destroyGhost()
-			-- ★ サーバーのV2ゴーストを削除するよう依頼
-			local remote = ReplicatedStorage:FindFirstChild("MroxInvisV2Remote")
-			if remote then pcall(function() remote:FireServer("off") end) end
+			F.restoreRealCharacterForV2()
+			F.destroyInvisV2Ghost()
+			S.invisV2GroundPos=nil
+			S.invisV2VelY=0
 			if player.Character then
 				F.setCharacterSurfaceVisible(player.Character, true)
 				F.restoreRealCharacter(player.Character)
@@ -4119,6 +4485,11 @@ if UI.resetConfigBtn then
 						h.MaxHealth=S.invisibleSavedMaxHealth
 						if h.Health>h.MaxHealth then h.Health=h.MaxHealth end
 						S.invisibleSavedMaxHealth=nil
+					end
+					if S.invisV2SavedMaxHealth then
+						h.MaxHealth=S.invisV2SavedMaxHealth
+						if h.Health>h.MaxHealth then h.Health=h.MaxHealth end
+						S.invisV2SavedMaxHealth=nil
 					end
 				end
 			end
@@ -4277,6 +4648,13 @@ pcall(function()
 		F.unloadInvisibleAnimations()
 		F.destroyGhost()
 		S.invisibleSavedPartProps={}
+		if S.invisV2HeartbeatConn then S.invisV2HeartbeatConn:Disconnect(); S.invisV2HeartbeatConn=nil end
+		if S.invisV2JumpConn then S.invisV2JumpConn:Disconnect(); S.invisV2JumpConn=nil end
+		if S.invisV2DescConn then S.invisV2DescConn:Disconnect(); S.invisV2DescConn=nil end
+		F.restoreRealCharacterForV2()
+		F.destroyInvisV2Ghost()
+		S.invisV2GroundPos=nil
+		S.invisV2VelY=0
 		if S.unwalkEnabled then
 			task.wait(0.1)
 			F.applyUnWalkNow()
@@ -4297,15 +4675,12 @@ pcall(function()
 				end
 			end)
 		end
-		-- ★ V2再適用: サーバーに再送信
 		if wasInvisV2 then
 			task.spawn(function()
 				task.wait(0.5)
 				if S.invisV2Enabled and player.Character == char then
-					local remote = ReplicatedStorage:FindFirstChild("MroxInvisV2Remote")
-					if remote then
-						remote:FireServer("on", {distance = S.invisV2Distance})
-					end
+					F.setInvisibleV2(false)
+					F.setInvisibleV2(true)
 				end
 			end)
 		end
@@ -4344,13 +4719,12 @@ pcall(function()
 	F.updateGrabModeButtons()
 	F.applyWalkSpeedNow()
 
-	-- ★ V2起動時復元: サーバーに送信
 	if S.invisV2Enabled then
 		task.spawn(function()
 			task.wait(1)
-			local remote = ReplicatedStorage:FindFirstChild("MroxInvisV2Remote")
-			if remote then
-				remote:FireServer("on", {distance = S.invisV2Distance})
+			if S.invisV2Enabled then
+				F.setInvisibleV2(false)
+				F.setInvisibleV2(true)
 			end
 		end)
 	end
@@ -4364,7 +4738,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v1.7 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v1.8 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
