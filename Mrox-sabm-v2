@@ -1,6 +1,5 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - Invisible v2 追加版
---  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v1.4
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
 
@@ -37,6 +36,7 @@ local SLIDER_GAP=IS_MOBILE and 2 or 4
 local BTN_OFF_COLOR=Color3.fromRGB(52,44,70)
 local BTN_ON_COLOR=Color3.fromRGB(200,100,255)
 local ACCENT=Color3.fromRGB(255,180,80)
+local ACCENT2=Color3.fromRGB(120,110,150)
 local PANEL_BG=Color3.fromRGB(22,18,30)
 local PANEL_BG2=Color3.fromRGB(20,16,28)
 local SLIDER_BAR_BG=Color3.fromRGB(45,38,62)
@@ -140,7 +140,7 @@ mainStroke.Parent=mainFrame
 
 local titleBar=Instance.new("Frame")
 titleBar.Name="TitleBar"
-titleBar.Size=UDim2.new(1,0,0,24)
+titleBar.Size=UDim2.new(1,0,0,26)
 titleBar.BackgroundColor3=Color3.fromRGB(120,60,200)
 titleBar.BorderSizePixel=0
 titleBar.Active=true
@@ -161,20 +161,20 @@ titleGrad.Parent=titleBar
 
 local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
-titleLabel.Position=UDim2.new(0,8,0,0)
+titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v1.4 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
-titleLabel.Font=Enum.Font.GothamBold
-titleLabel.TextSize=IS_MOBILE and 10 or 12
+titleLabel.Font=Enum.Font.GothamBlack
+titleLabel.TextSize=IS_MOBILE and 11 or 13
 titleLabel.Active=false
 titleLabel.ZIndex=4
 titleLabel.Parent=titleBar
 
 local minimizeBtn=Instance.new("TextButton")
 minimizeBtn.Size=UDim2.new(0,20,0,20)
-minimizeBtn.Position=UDim2.new(1,-24,0,2)
+minimizeBtn.Position=UDim2.new(1,-24,0,3)
 minimizeBtn.BackgroundColor3=Color3.fromRGB(70,52,100)
 minimizeBtn.BorderSizePixel=0
 minimizeBtn.Text="−"
@@ -214,15 +214,15 @@ mroxBtn.BackgroundTransparency=1
 mroxBtn.BorderSizePixel=0
 mroxBtn.Text="Mrox"
 mroxBtn.TextColor3=Color3.new(1,1,1)
-mroxBtn.Font=Enum.Font.GothamBold
+mroxBtn.Font=Enum.Font.GothamBlack
 mroxBtn.TextSize=13
 mroxBtn.Active=true
 mroxBtn.ZIndex=11
 mroxBtn.Parent=minimizedFrame
 
 local tabBar=Instance.new("Frame")
-tabBar.Size=UDim2.new(1,-12,0,22)
-tabBar.Position=UDim2.new(0,6,0,28)
+tabBar.Size=UDim2.new(1,-12,0,24)
+tabBar.Position=UDim2.new(0,6,0,30)
 tabBar.BackgroundColor3=Color3.fromRGB(42,35,58)
 tabBar.BorderSizePixel=0
 tabBar.Active=true
@@ -246,17 +246,31 @@ for i,name in ipairs(TAB_NAMES) do
 	btn.BorderSizePixel=0
 	btn.Text=name
 	btn.TextColor3=TEXT_SUB
-	btn.Font=Enum.Font.GothamBold
+	btn.Font=Enum.Font.GothamSemibold
 	btn.TextSize=IS_MOBILE and 10 or 11
 	btn.Active=true
 	btn.ZIndex=4
 	btn.Parent=tabBar
+	-- Active underline
+	local underline=Instance.new("Frame")
+	underline.Name="Underline"
+	underline.Size=UDim2.new(0.55,0,0,2)
+	underline.Position=UDim2.new(0.225,0,1,-2)
+	underline.AnchorPoint=Vector2.new(0,1)
+	underline.BackgroundColor3=ACCENT
+	underline.BorderSizePixel=0
+	underline.Visible=false
+	underline.ZIndex=5
+	underline.Parent=btn
+	local ulCorner=Instance.new("UICorner")
+	ulCorner.CornerRadius=UDim.new(1,0)
+	ulCorner.Parent=underline
 	tabButtons[name]=btn
 end
 
 local pageContainer=Instance.new("Frame")
-pageContainer.Size=UDim2.new(1,-12,1,-76)
-pageContainer.Position=UDim2.new(0,6,0,54)
+pageContainer.Size=UDim2.new(1,-12,1,-80)
+pageContainer.Position=UDim2.new(0,6,0,58)
 pageContainer.BackgroundTransparency=1
 pageContainer.Active=true
 pageContainer.ZIndex=2
@@ -287,7 +301,10 @@ end
 
 local function switchTab(name:string)
 	for tName,btn in pairs(tabButtons) do
-		btn.TextColor3=(tName==name) and ACCENT or TEXT_SUB
+		local active=(tName==name)
+		btn.TextColor3=active and ACCENT or TEXT_SUB
+		local underline=btn:FindFirstChild("Underline")
+		if underline then underline.Visible=active end
 	end
 	for pName,page in pairs(tabPages) do
 		page.Visible=(pName==name)
@@ -298,7 +315,7 @@ for name,btn in pairs(tabButtons) do
 	btn.MouseButton1Click:Connect(function() switchTab(name) end)
 end
 
-local function makeButton(parent:Instance,text:string,x:number,y:number,width:number,height:number,color:Color3):TextButton
+local function makeButton(parent:Instance,text:string,x:number,y:number,width:number,height:number,color:Color3,leftAlign:boolean?):TextButton
 	local b=Instance.new("TextButton")
 	b.Size=UDim2.new(0,width,0,height)
 	b.Position=UDim2.new(0,x,0,y)
@@ -306,12 +323,18 @@ local function makeButton(parent:Instance,text:string,x:number,y:number,width:nu
 	b.BorderSizePixel=0
 	b.Text=text
 	b.TextColor3=TEXT_MAIN
-	b.Font=Enum.Font.GothamBold
+	b.Font=Enum.Font.GothamSemibold
 	b.TextSize=FS
 	b.AutoButtonColor=true
 	b.Active=true
 	b.ZIndex=5
 	b.Parent=parent
+	if leftAlign then
+		b.TextXAlignment=Enum.TextXAlignment.Left
+		local pad=Instance.new("UIPadding")
+		pad.PaddingLeft=UDim.new(0,12)
+		pad.Parent=b
+	end
 	local c=Instance.new("UICorner")
 	c.CornerRadius=UDim.new(0,6)
 	c.Parent=b
@@ -330,15 +353,15 @@ local function makeSlider(parent:Instance,y:number,titleText:string,currentValue
 	local bar_offset = compact and 13 or 17
 	local bar_h = compact and 4 or 5
 	local knob_h = compact and 10 or 12
-	local val_w = compact and 40 or 50
+	local val_w = compact and 44 or 54
 
 	local title=Instance.new("TextLabel")
-	title.Size=UDim2.new(0,120,0,title_h)
+	title.Size=UDim2.new(0,140,0,title_h)
 	title.Position=UDim2.new(0,0,0,y)
 	title.BackgroundTransparency=1
 	title.Text=titleText
 	title.TextColor3=TEXT_SUB
-	title.Font=Enum.Font.Gotham
+	title.Font=Enum.Font.GothamSemibold
 	title.TextSize=FS_SMALL
 	title.TextXAlignment=Enum.TextXAlignment.Left
 	title.Active=false
@@ -349,9 +372,9 @@ local function makeSlider(parent:Instance,y:number,titleText:string,currentValue
 	valLabel.Position=UDim2.new(1,-val_w,0,y)
 	valLabel.BackgroundTransparency=1
 	valLabel.Text=tostring(currentValue)
-	valLabel.TextColor3=Color3.fromRGB(255,180,80)
-	valLabel.Font=Enum.Font.GothamBold
-	valLabel.TextSize=FS_SMALL
+	valLabel.TextColor3=ACCENT
+	valLabel.Font=Enum.Font.Code
+	valLabel.TextSize=FS_SMALL+1
 	valLabel.TextXAlignment=Enum.TextXAlignment.Right
 	valLabel.Active=false
 	valLabel.ZIndex=5
@@ -391,6 +414,22 @@ local function makeSlider(parent:Instance,y:number,titleText:string,currentValue
 	return {title=title,valLabel=valLabel,bar=bar,fill=fill,knob=knob}
 end
 
+local function makeSectionHeader(parent:Instance,y:number,text:string):TextLabel
+	local lbl=Instance.new("TextLabel")
+	lbl.Size=UDim2.new(1,0,0,16)
+	lbl.Position=UDim2.new(0,0,0,y)
+	lbl.BackgroundTransparency=1
+	lbl.Text="· · ·  "..text.."  · · ·"
+	lbl.TextColor3=ACCENT2
+	lbl.Font=Enum.Font.GothamSemibold
+	lbl.TextSize=FS_SMALL-1
+	lbl.TextXAlignment=Enum.TextXAlignment.Center
+	lbl.Active=false
+	lbl.ZIndex=5
+	lbl.Parent=parent
+	return lbl
+end
+
 local SPEED_MIN=10
 local SPEED_MAX=1000
 local WALKSPEED_MIN=30
@@ -405,72 +444,76 @@ local TP_WALK_SPEED_MAX=200
 
 local stealPage=tabPages["Steal"]
 local modeLabel=Instance.new("TextLabel")
-modeLabel.Size=UDim2.new(0,32,0,22)
+modeLabel.Size=UDim2.new(0,36,0,22)
 modeLabel.Position=UDim2.new(0,0,0,0)
 modeLabel.BackgroundTransparency=1
-modeLabel.Text="Mode:"
-modeLabel.TextColor3=TEXT_SUB
-modeLabel.Font=Enum.Font.GothamBold
-modeLabel.TextSize=FS_SMALL
+modeLabel.Text="MODE"
+modeLabel.TextColor3=ACCENT2
+modeLabel.Font=Enum.Font.GothamSemibold
+modeLabel.TextSize=FS_SMALL-1
 modeLabel.TextXAlignment=Enum.TextXAlignment.Left
 modeLabel.Active=false
 modeLabel.ZIndex=4
 modeLabel.Parent=stealPage
 
 local MODE_BTN_GAP=4
-local MODE_BTN_X0=34
+local MODE_BTN_X0=42
 local MODE_BTN_W=math.floor((BW-MODE_BTN_X0-MODE_BTN_GAP)/2)
 local tweenBtn=makeButton(stealPage,"Tween",MODE_BTN_X0,0,MODE_BTN_W,22,BTN_ON_COLOR)
 tweenBtn.ZIndex=6
 local instantBtn=makeButton(stealPage,"Instant",MODE_BTN_X0+MODE_BTN_W+MODE_BTN_GAP,0,MODE_BTN_W,22,BTN_OFF_COLOR)
 instantBtn.ZIndex=6
 
-local autoReturnBtn=makeButton(stealPage,"Auto Return: OFF",0,28,BW,BH,BTN_OFF_COLOR)
+local autoReturnBtn=makeButton(stealPage,"Auto Return: OFF",0,28,BW,BH,BTN_OFF_COLOR,true)
 autoReturnBtn.ZIndex=5
-local bypassModeBtn=makeButton(stealPage,"Bypass Mode: OFF",0,28+BH+GAP,BW,BH,BTN_OFF_COLOR)
+local bypassModeBtn=makeButton(stealPage,"Bypass Mode: OFF",0,28+BH+GAP,BW,BH,BTN_OFF_COLOR,true)
 bypassModeBtn.ZIndex=5
--- ★ 追加: Open Bypass Panel ボタン（Bypass Mode ON 時のみ表示）
 local bypassPanelBtnY=28+(BH+GAP)*2
-local openBypassPanelBtn=makeButton(stealPage,"Open Bypass Panel",0,bypassPanelBtnY,BW,BH,BTN_OFF_COLOR)
+local openBypassPanelBtn=makeButton(stealPage,"Open Bypass Panel",0,bypassPanelBtnY,BW,BH,BTN_OFF_COLOR,true)
 openBypassPanelBtn.ZIndex=5
 openBypassPanelBtn.Visible=false
-local autoInvisOnStealBtn=makeButton(stealPage,"Auto Invis on Steal: OFF",0,bypassPanelBtnY,BW,BH,BTN_OFF_COLOR)
+local autoInvisOnStealBtn=makeButton(stealPage,"Auto Invis on Steal: OFF",0,bypassPanelBtnY,BW,BH,BTN_OFF_COLOR,true)
 autoInvisOnStealBtn.ZIndex=5
 
 local tweenSliderY=28+(BH+GAP)*3+8
 local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(SAVED_CONFIG.currentSpeed or 200),SAVED_CONFIG.currentSpeed or 200)
 
+-- Toggles tab
 local togglePage=tabPages["Toggles"]
 local TOGGLE_TOP=2
 local TOGGLE_STEP=BH+GAP
 local togglesCount=5
-local noclipBtn=makeButton(togglePage,"Noclip: OFF",0,TOGGLE_TOP+TOGGLE_STEP*0,BW,BH,BTN_OFF_COLOR)
-local infiniteJumpBtn=makeButton(togglePage,"Inf Jump: OFF",0,TOGGLE_TOP+TOGGLE_STEP*1,BW,BH,BTN_OFF_COLOR)
-local invisibleBtn=makeButton(togglePage,"Invisible: OFF",0,TOGGLE_TOP+TOGGLE_STEP*2,BW,BH,BTN_OFF_COLOR)
-local autoGrabBtn=makeButton(togglePage,"Auto Grab: OFF",0,TOGGLE_TOP+TOGGLE_STEP*3,BW,BH,BTN_OFF_COLOR)
-local antiRagdollBtn=makeButton(togglePage,"Anti Ragdoll: OFF",0,TOGGLE_TOP+TOGGLE_STEP*4,BW,BH,BTN_OFF_COLOR)
+local noclipBtn=makeButton(togglePage,"Noclip: OFF",0,TOGGLE_TOP+TOGGLE_STEP*0,BW,BH,BTN_OFF_COLOR,true)
+local infiniteJumpBtn=makeButton(togglePage,"Inf Jump: OFF",0,TOGGLE_TOP+TOGGLE_STEP*1,BW,BH,BTN_OFF_COLOR,true)
+local invisibleBtn=makeButton(togglePage,"Invisible: OFF",0,TOGGLE_TOP+TOGGLE_STEP*2,BW,BH,BTN_OFF_COLOR,true)
+local autoGrabBtn=makeButton(togglePage,"Auto Grab: OFF",0,TOGGLE_TOP+TOGGLE_STEP*3,BW,BH,BTN_OFF_COLOR,true)
+local antiRagdollBtn=makeButton(togglePage,"Anti Ragdoll: OFF",0,TOGGLE_TOP+TOGGLE_STEP*4,BW,BH,BTN_OFF_COLOR,true)
 
-local afterTogglesY=TOGGLE_TOP+TOGGLE_STEP*togglesCount+(IS_MOBILE and 4 or 8)
+local adjustHeaderY=TOGGLE_TOP+TOGGLE_STEP*togglesCount+4
+local adjustHeader=makeSectionHeader(togglePage,adjustHeaderY,"ADJUST")
+
+local afterTogglesY=adjustHeaderY+16+4
 local wsSlider=makeSlider(togglePage,afterTogglesY,("WalkSpeed: %d"):format(SAVED_CONFIG.currentWalkSpeed or 30),SAVED_CONFIG.currentWalkSpeed or 30)
 local grabRadiusSliderY=afterTogglesY+SLIDER_BLOCK_H+SLIDER_GAP
 local grabRadiusSlider=makeSlider(togglePage,grabRadiusSliderY,("Grab Radius: %d"):format(SAVED_CONFIG.currentGrabRadius or 20),SAVED_CONFIG.currentGrabRadius or 20)
-local bottomButtonsY=grabRadiusSliderY+SLIDER_BLOCK_H+6
-local openGrabWindowBtn=makeButton(togglePage,"Open Grab Window",0,bottomButtonsY,BW,BH,BTN_OFF_COLOR)
-local resetConfigBtn=makeButton(togglePage,"Reset Config",0,bottomButtonsY+BH+GAP,BW,BH,BTN_OFF_COLOR)
+local bottomButtonsY=grabRadiusSliderY+SLIDER_BLOCK_H+8
+local openGrabWindowBtn=makeButton(togglePage,"Open Grab Window",0,bottomButtonsY,BW,BH,BTN_OFF_COLOR,true)
+local resetConfigBtn=makeButton(togglePage,"Reset Config",0,bottomButtonsY+BH+GAP,BW,BH,BTN_OFF_COLOR,true)
 
+-- Perf tab
 local perfPage=tabPages["Perf"]
 local PERF_TOP=2
 local PERF_STEP=BH+GAP
-local optimizerBtn=makeButton(perfPage,"Optimizer: OFF",0,PERF_TOP+PERF_STEP*0,BW,BH,BTN_OFF_COLOR)
-local unwalkBtn=makeButton(perfPage,"UnWalk: OFF",0,PERF_TOP+PERF_STEP*1,BW,BH,BTN_OFF_COLOR)
+local optimizerBtn=makeButton(perfPage,"Optimizer: OFF",0,PERF_TOP+PERF_STEP*0,BW,BH,BTN_OFF_COLOR,true)
+local unwalkBtn=makeButton(perfPage,"UnWalk: OFF",0,PERF_TOP+PERF_STEP*1,BW,BH,BTN_OFF_COLOR,true)
 local perfNote=Instance.new("TextLabel")
 perfNote.Size=UDim2.new(1,0,0,30)
-perfNote.Position=UDim2.new(0,0,0,PERF_TOP+PERF_STEP*2+6)
+perfNote.Position=UDim2.new(0,0,0,PERF_TOP+PERF_STEP*2+8)
 perfNote.BackgroundTransparency=1
 perfNote.Text="Optimizer: 全体軽量化\nUnWalk: キャラ固定"
-perfNote.TextColor3=Color3.fromRGB(150,145,175)
-perfNote.Font=Enum.Font.Gotham
-perfNote.TextSize=FS_SMALL
+perfNote.TextColor3=ACCENT2
+perfNote.Font=Enum.Font.GothamSemibold
+perfNote.TextSize=FS_SMALL-1
 perfNote.TextWrapped=true
 perfNote.TextXAlignment=Enum.TextXAlignment.Left
 perfNote.TextYAlignment=Enum.TextYAlignment.Top
@@ -478,6 +521,7 @@ perfNote.Active=false
 perfNote.ZIndex=5
 perfNote.Parent=perfPage
 
+-- Grab window
 local grabWindow=Instance.new("Frame")
 grabWindow.Size=UDim2.new(0,230,0,320)
 grabWindow.Position=UDim2.new(0.5,-350,0.5,-160)
@@ -501,7 +545,7 @@ grabWindowStroke.Parent=grabWindow
 
 local grabTitleBar=Instance.new("Frame")
 grabTitleBar.Name="GrabTitleBar"
-grabTitleBar.Size=UDim2.new(1,0,0,24)
+grabTitleBar.Size=UDim2.new(1,0,0,26)
 grabTitleBar.BackgroundColor3=Color3.fromRGB(120,60,200)
 grabTitleBar.BorderSizePixel=0
 grabTitleBar.Active=true
@@ -522,12 +566,12 @@ grabTitleGrad.Parent=grabTitleBar
 
 local grabTitleLabel=Instance.new("TextLabel")
 grabTitleLabel.Size=UDim2.new(1,-36,1,0)
-grabTitleLabel.Position=UDim2.new(0,8,0,0)
+grabTitleLabel.Position=UDim2.new(0,10,0,0)
 grabTitleLabel.BackgroundTransparency=1
 grabTitleLabel.Text="Grab Settings"
 grabTitleLabel.TextColor3=Color3.new(1,1,1)
 grabTitleLabel.TextXAlignment=Enum.TextXAlignment.Left
-grabTitleLabel.Font=Enum.Font.GothamBold
+grabTitleLabel.Font=Enum.Font.GothamBlack
 grabTitleLabel.TextSize=FS
 grabTitleLabel.Active=false
 grabTitleLabel.ZIndex=22
@@ -535,7 +579,7 @@ grabTitleLabel.Parent=grabTitleBar
 
 local grabCloseBtn=Instance.new("TextButton")
 grabCloseBtn.Size=UDim2.new(0,20,0,20)
-grabCloseBtn.Position=UDim2.new(1,-24,0,2)
+grabCloseBtn.Position=UDim2.new(1,-24,0,3)
 grabCloseBtn.BackgroundColor3=Color3.fromRGB(200,60,60)
 grabCloseBtn.BorderSizePixel=0
 grabCloseBtn.Text="X"
@@ -553,29 +597,29 @@ closeBtnCorner.Parent=grabCloseBtn
 grabCloseBtn.MouseButton1Click:Connect(function() grabWindow.Visible=false end)
 
 local grabModeTitle=Instance.new("TextLabel")
-grabModeTitle.Size=UDim2.new(0,210,0,16)
-grabModeTitle.Position=UDim2.new(0,6,0,30)
+grabModeTitle.Size=UDim2.new(0,210,0,14)
+grabModeTitle.Position=UDim2.new(0,8,0,34)
 grabModeTitle.BackgroundTransparency=1
-grabModeTitle.Text="Grab Mode:"
-grabModeTitle.TextColor3=TEXT_SUB
-grabModeTitle.Font=Enum.Font.GothamBold
-grabModeTitle.TextSize=FS
+grabModeTitle.Text="GRAB MODE"
+grabModeTitle.TextColor3=ACCENT2
+grabModeTitle.Font=Enum.Font.GothamSemibold
+grabModeTitle.TextSize=FS_SMALL-1
 grabModeTitle.TextXAlignment=Enum.TextXAlignment.Left
 grabModeTitle.Active=false
 grabModeTitle.ZIndex=22
 grabModeTitle.Parent=grabWindow
 
-local grabModeAllBtn=makeButton(grabWindow,"All",6,48,105,26,BTN_ON_COLOR)
-local grabModeTargetBtn=makeButton(grabWindow,"Target",117,48,105,26,BTN_OFF_COLOR)
+local grabModeAllBtn=makeButton(grabWindow,"All",6,52,105,26,BTN_ON_COLOR)
+local grabModeTargetBtn=makeButton(grabWindow,"Target",117,52,105,26,BTN_OFF_COLOR)
 
 local targetDisplayLabel=Instance.new("TextLabel")
-targetDisplayLabel.Size=UDim2.new(1,-12,0,22)
-targetDisplayLabel.Position=UDim2.new(0,6,0,80)
+targetDisplayLabel.Size=UDim2.new(1,-12,0,24)
+targetDisplayLabel.Position=UDim2.new(0,6,0,84)
 targetDisplayLabel.BackgroundColor3=Color3.fromRGB(35,30,48)
 targetDisplayLabel.BorderSizePixel=0
 targetDisplayLabel.Text="Target: (未選択)"
 targetDisplayLabel.TextColor3=TEXT_SUB
-targetDisplayLabel.Font=Enum.Font.GothamBold
+targetDisplayLabel.Font=Enum.Font.GothamSemibold
 targetDisplayLabel.TextSize=FS
 targetDisplayLabel.Active=false
 targetDisplayLabel.ZIndex=22
@@ -585,12 +629,12 @@ local targetDisplayCorner=Instance.new("UICorner")
 targetDisplayCorner.CornerRadius=UDim.new(0,5)
 targetDisplayCorner.Parent=targetDisplayLabel
 
-local scanTargetsBtn=makeButton(grabWindow,"Scan",6,108,105,26,BTN_OFF_COLOR)
-local clearTargetBtn=makeButton(grabWindow,"Clear",117,108,105,26,BTN_OFF_COLOR)
+local scanTargetsBtn=makeButton(grabWindow,"Scan",6,112,105,26,BTN_OFF_COLOR)
+local clearTargetBtn=makeButton(grabWindow,"Clear",117,112,105,26,BTN_OFF_COLOR)
 
 local targetListFrame=Instance.new("ScrollingFrame")
-targetListFrame.Size=UDim2.new(1,-12,1,-146)
-targetListFrame.Position=UDim2.new(0,6,0,142)
+targetListFrame.Size=UDim2.new(1,-12,1,-150)
+targetListFrame.Position=UDim2.new(0,6,0,146)
 targetListFrame.BackgroundColor3=Color3.fromRGB(35,30,48)
 targetListFrame.BorderSizePixel=0
 targetListFrame.ScrollBarThickness=5
@@ -618,7 +662,7 @@ listPadding.Parent=targetListFrame
 
 targetListFrame.AutomaticCanvasSize=Enum.AutomaticSize.Y
 
--- ★ 追加: Bypass Panel ウィンドウ
+-- Bypass Panel
 local bypassPanel=Instance.new("Frame")
 bypassPanel.Size=UDim2.new(0,230,0,150)
 bypassPanel.Position=UDim2.new(0.5,120,0.5,-75)
@@ -641,7 +685,7 @@ bypassPanelStroke.Transparency=0.55
 bypassPanelStroke.Parent=bypassPanel
 
 local bypassTitleBar=Instance.new("Frame")
-bypassTitleBar.Size=UDim2.new(1,0,0,24)
+bypassTitleBar.Size=UDim2.new(1,0,0,26)
 bypassTitleBar.BackgroundColor3=Color3.fromRGB(180,60,220)
 bypassTitleBar.BorderSizePixel=0
 bypassTitleBar.Active=true
@@ -662,12 +706,12 @@ bypassTitleGrad.Parent=bypassTitleBar
 
 local bypassTitleLabel=Instance.new("TextLabel")
 bypassTitleLabel.Size=UDim2.new(1,-36,1,0)
-bypassTitleLabel.Position=UDim2.new(0,8,0,0)
+bypassTitleLabel.Position=UDim2.new(0,10,0,0)
 bypassTitleLabel.BackgroundTransparency=1
 bypassTitleLabel.Text="Bypass Panel"
 bypassTitleLabel.TextColor3=Color3.new(1,1,1)
 bypassTitleLabel.TextXAlignment=Enum.TextXAlignment.Left
-bypassTitleLabel.Font=Enum.Font.GothamBold
+bypassTitleLabel.Font=Enum.Font.GothamBlack
 bypassTitleLabel.TextSize=FS
 bypassTitleLabel.Active=false
 bypassTitleLabel.ZIndex=32
@@ -675,7 +719,7 @@ bypassTitleLabel.Parent=bypassTitleBar
 
 local bypassCloseBtn=Instance.new("TextButton")
 bypassCloseBtn.Size=UDim2.new(0,20,0,20)
-bypassCloseBtn.Position=UDim2.new(1,-24,0,2)
+bypassCloseBtn.Position=UDim2.new(1,-24,0,3)
 bypassCloseBtn.BackgroundColor3=Color3.fromRGB(200,60,60)
 bypassCloseBtn.BorderSizePixel=0
 bypassCloseBtn.Text="X"
@@ -692,19 +736,19 @@ bypassCloseBtnCorner.Parent=bypassCloseBtn
 
 bypassCloseBtn.MouseButton1Click:Connect(function() bypassPanel.Visible=false end)
 
-local bypassCloneBtn=makeButton(bypassPanel,"Bypass Clone: OFF",6,32,218,28,BTN_OFF_COLOR)
+local bypassCloneBtn=makeButton(bypassPanel,"Bypass Clone: OFF",6,34,218,28,BTN_OFF_COLOR,true)
 bypassCloneBtn.ZIndex=32
 bypassCloneBtn.TextSize=FS_SMALL
 
-local changeWithCloneBtn=makeButton(bypassPanel,"Change with Clone",6,64,218,28,BTN_OFF_COLOR)
+local changeWithCloneBtn=makeButton(bypassPanel,"Change with Clone",6,66,218,28,BTN_OFF_COLOR,true)
 changeWithCloneBtn.ZIndex=32
 changeWithCloneBtn.TextSize=FS_SMALL
 
--- ★ Invisible v2 ボタン（Insta Steal v2 の置き換え）
-local invisV2Btn=makeButton(bypassPanel,"Invisible v2: OFF",6,96,218,28,BTN_OFF_COLOR)
+local invisV2Btn=makeButton(bypassPanel,"Invisible v2: OFF",6,98,218,28,BTN_OFF_COLOR,true)
 invisV2Btn.ZIndex=32
 invisV2Btn.TextSize=FS_SMALL
 
+-- Movement Panel
 local MOVEMENT_BTN_W=130
 local MOVEMENT_BTN_H=28
 local MOVEMENT_PAD=6
@@ -738,9 +782,9 @@ local movementTitle=Instance.new("TextLabel")
 movementTitle.Size=UDim2.new(1,0,0,MOVEMENT_TITLE_H)
 movementTitle.Position=UDim2.new(0,0,0,0)
 movementTitle.BackgroundTransparency=1
-movementTitle.Text="Movement"
+movementTitle.Text="· MOVEMENT ·"
 movementTitle.TextColor3=ACCENT
-movementTitle.Font=Enum.Font.GothamBold
+movementTitle.Font=Enum.Font.GothamBlack
 movementTitle.TextSize=FS_SMALL
 movementTitle.TextXAlignment=Enum.TextXAlignment.Center
 movementTitle.Active=false
@@ -761,6 +805,7 @@ local autoStealAllBtn=makeButton(movementPanel,"Auto Steal All",MOVEMENT_PAD,mov
 autoStealAllBtn.ZIndex=52
 autoStealAllBtn.TextSize=FS_SMALL
 
+-- Lagger Panel
 local LAGGER_SCALE = IS_MOBILE and 0.7 or 1.0
 local function ls(v) return math.max(1, math.floor(v * LAGGER_SCALE)) end
 
@@ -803,26 +848,26 @@ local laggerTitle=Instance.new("TextLabel")
 laggerTitle.Size=UDim2.new(1,0,0,LAGGER_TITLE_H)
 laggerTitle.Position=UDim2.new(0,0,0,0)
 laggerTitle.BackgroundTransparency=1
-laggerTitle.Text="Lagger"
+laggerTitle.Text="· LAGGER ·"
 laggerTitle.TextColor3=Color3.fromRGB(255,120,220)
-laggerTitle.Font=Enum.Font.GothamBold
+laggerTitle.Font=Enum.Font.GothamBlack
 laggerTitle.TextSize=FS_SMALL
 laggerTitle.TextXAlignment=Enum.TextXAlignment.Center
 laggerTitle.Active=false
 laggerTitle.ZIndex=56
 laggerTitle.Parent=laggerPanel
 
-local lagSwitchBtn=makeButton(laggerPanel,"Lag: OFF",LAGGER_PAD,laggerBtnY0,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR)
+local lagSwitchBtn=makeButton(laggerPanel,"Lag: OFF",LAGGER_PAD,laggerBtnY0,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR,true)
 lagSwitchBtn.ZIndex=57
 lagSwitchBtn.TextSize=FS_SMALL
 
-local lagMethodBtn=makeButton(laggerPanel,"Method: Packet",LAGGER_PAD,laggerBtnY0+LAGGER_BTN_H+LAGGER_GAP,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR)
+local lagMethodBtn=makeButton(laggerPanel,"Method: Packet",LAGGER_PAD,laggerBtnY0+LAGGER_BTN_H+LAGGER_GAP,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR,true)
 lagMethodBtn.ZIndex=57
 lagMethodBtn.TextSize=FS_SMALL
 
 local lagStrengthSlider=makeSlider(laggerPanel,lagStrengthSliderY,("Power: %d"):format(SAVED_CONFIG.lagStrength or 16000),SAVED_CONFIG.lagStrength or 16000, IS_MOBILE)
 
-local semiTPWalkBtn=makeButton(laggerPanel,"Semi TP: OFF",LAGGER_PAD,lagAfterSliderY,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR)
+local semiTPWalkBtn=makeButton(laggerPanel,"Semi TP: OFF",LAGGER_PAD,lagAfterSliderY,LAGGER_BTN_W,LAGGER_BTN_H,BTN_OFF_COLOR,true)
 semiTPWalkBtn.ZIndex=57
 semiTPWalkBtn.TextSize=FS_SMALL
 
@@ -833,9 +878,9 @@ statusLabel.Size=UDim2.new(1,-12,0,14)
 statusLabel.Position=UDim2.new(0,6,1,-18)
 statusLabel.BackgroundTransparency=1
 statusLabel.Text=""
-statusLabel.TextColor3=TEXT_SUB
-statusLabel.Font=Enum.Font.Gotham
-statusLabel.TextSize=FS_SMALL
+statusLabel.TextColor3=ACCENT2
+statusLabel.Font=Enum.Font.Code
+statusLabel.TextSize=FS_SMALL-1
 statusLabel.TextXAlignment=Enum.TextXAlignment.Left
 statusLabel.Active=false
 statusLabel.ZIndex=5
@@ -917,12 +962,12 @@ M.targetListFrame=targetListFrame
 M.movementPanel=movementPanel
 M.laggerPanel=laggerPanel
 M.switchTab=switchTab
--- ★ Bypass Panel 関連
 M.openBypassPanelBtn=openBypassPanelBtn
 M.bypassPanel=bypassPanel
 M.bypassCloneBtn=bypassCloneBtn
 M.changeWithCloneBtn=changeWithCloneBtn
 M.invisV2Btn=invisV2Btn
+M.bypassTitleBar=bypassTitleBar
 M.SPEED_MIN=SPEED_MIN
 M.SPEED_MAX=SPEED_MAX
 M.WALKSPEED_MIN=WALKSPEED_MIN
@@ -969,12 +1014,12 @@ local UI={
 	tweenSlider=M.tweenSlider, wsSlider=M.wsSlider, grabRadiusSlider=M.grabRadiusSlider,
 	statusLabel=M.statusLabel, targetDisplayLabel=M.targetDisplayLabel,
 	targetListFrame=M.targetListFrame, movementPanel=M.movementPanel,
-	-- ★ Bypass Panel 関連
 	openBypassPanelBtn=M.openBypassPanelBtn,
 	bypassPanel=M.bypassPanel,
 	bypassCloneBtn=M.bypassCloneBtn,
 	changeWithCloneBtn=M.changeWithCloneBtn,
 	invisV2Btn=M.invisV2Btn,
+	bypassTitleBar=M.bypassTitleBar,
 }
 
 local CFG=M.DEFAULT_CONFIG
@@ -991,6 +1036,8 @@ local GRAB_RADIUS_MAX=M.GRAB_RADIUS_MAX
 local FORWARD_TP_DISTANCE=M.FORWARD_TP_DISTANCE
 local FS=M.FS
 local FS_SMALL=M.FS_SMALL
+local BH=M.BH
+local GAP=M.GAP
 
 local playerJoinTimes = {}
 for _, p in ipairs(Players:GetPlayers()) do
@@ -1080,11 +1127,9 @@ local S={
 	_firePromptFn=nil,
 	_firePromptChecked=false,
 	lastValidGroundY=nil,
-	-- ★ Bypass Clone 関連
 	bypassCloneEnabled=SAVED.bypassCloneEnabled or false,
 	bypassCloneConn=nil,
 	bypassCloneLastActivate=0,
-	-- ★ Invisible v2 関連
 	invisV2Enabled=SAVED.invisV2Enabled or false,
 	invisV2GhostFolder=nil,
 	invisV2GhostParts={},
@@ -2515,7 +2560,7 @@ function F.setInvisible(enabled)
 	end
 end
 
--- ===== Invisible v2 (右にゴースト配置、本体は透明で自由に動ける) =====
+-- ===== Invisible v2 =====
 function F.destroyInvisV2Ghost()
 	if S.invisV2GhostFolder then
 		pcall(function() S.invisV2GhostFolder:Destroy() end)
@@ -2586,7 +2631,6 @@ function F.createInvisV2Ghost()
 		ghost.Massless=true
 		ghost.LocalTransparencyModifier=0
 		ghost.Transparency=realPart.Transparency
-		-- スクリプト/ジョイント/エフェクトを除去
 		for _,d in ipairs(ghost:GetDescendants()) do
 			if d:IsA("BaseScript") or d:IsA("LocalScript") or d:IsA("ModuleScript")
 			   or d:IsA("JointInstance") or d:IsA("Constraint")
@@ -3558,9 +3602,9 @@ function F.setBypassMode(enabled)
 	end
 end
 
--- ===== Bypass Panel Layout =====
+-- ===== Bypass Panel Layout (★ 修正: row 3 から開始) =====
 function F.updateStealPageLayout()
-	local y = 28 + BH + GAP
+	local y = 28 + (BH + GAP) * 2  -- ★ row 3 = after bypassModeBtn
 	if S.bypassModeEnabled and UI.openBypassPanelBtn then
 		UI.openBypassPanelBtn.Visible = true
 		UI.openBypassPanelBtn.Position = UDim2.new(0, 0, 0, y)
@@ -3576,7 +3620,7 @@ function F.updateStealPageLayout()
 	if ts then
 		local sliderY = y + 8
 		ts.title.Position = UDim2.new(0, 0, 0, sliderY)
-		ts.valLabel.Position = UDim2.new(1, -50, 0, sliderY)
+		ts.valLabel.Position = UDim2.new(1, -54, 0, sliderY)
 		ts.bar.Position = UDim2.new(0, 0, 0, sliderY + 17)
 	end
 end
@@ -4247,7 +4291,7 @@ F.setupDrag(UI.minimizedFrame,UI.minimizedFrame,function() return UI.minimizedFr
 F.setupDrag(UI.minimizedFrame,UI.mroxBtn,function() return UI.minimizedFrame end)
 F.setupDrag(UI.titleBar,UI.titleBar,function() return UI.mainFrame end)
 F.setupDrag(UI.grabWindow,UI.grabTitleBar,function() return UI.grabWindow end)
-F.setupDrag(UI.bypassPanel,M.titleBar,function() return UI.bypassPanel end)
+F.setupDrag(UI.bypassPanel,UI.bypassTitleBar,function() return UI.bypassPanel end)
 
 if UI.mroxBtn then
 	UI.mroxBtn.MouseButton1Click:Connect(function()
@@ -4364,7 +4408,6 @@ if UI.openGrabWindowBtn then
 		end)
 	end)
 end
--- ★ Bypass Panel 関連の接続
 if UI.openBypassPanelBtn then
 	UI.openBypassPanelBtn.MouseButton1Click:Connect(function()
 		pcall(function()
@@ -4432,6 +4475,7 @@ if UI.resetConfigBtn then
 			F.updateBypassCloneButton()
 			F.updateInvisV2Button()
 			if UI.bypassPanel then UI.bypassPanel.Visible=false end
+			F.updateStealPageLayout()
 			if UI.targetDisplayLabel then
 				UI.targetDisplayLabel.Text="Target: (未選択)"
 				UI.targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
@@ -4611,7 +4655,6 @@ pcall(function()
 		F.unloadInvisibleAnimations()
 		F.destroyGhost()
 		S.invisibleSavedPartProps={}
-		-- ★ V2のゴーストクリーンアップと復元
 		if S.invisV2HeartbeatConn then S.invisV2HeartbeatConn:Disconnect(); S.invisV2HeartbeatConn=nil end
 		F.restoreRealCharacterForV2()
 		F.destroyInvisV2Ghost()
@@ -4635,7 +4678,6 @@ pcall(function()
 				end
 			end)
 		end
-		-- ★ V2の再起動
 		if wasInvisV2 then
 			task.spawn(function()
 				task.wait(0.5)
@@ -4652,7 +4694,6 @@ pcall(function()
 end)
 
 pcall(function()
-	-- ★ 起動時復元
 	if S.noclipEnabled then task.spawn(function() task.wait(1); F.setNoclip(true) end) end
 	if S.infiniteJumpEnabled then task.spawn(function() task.wait(1); F.setInfiniteJump(true) end) end
 	if S.invisibleEnabled then task.spawn(function() task.wait(1); F.setInvisible(true) end) end
@@ -4701,7 +4742,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v1.4 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
