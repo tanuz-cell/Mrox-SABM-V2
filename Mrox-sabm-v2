@@ -1,7 +1,6 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.0
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.1
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
---  ※ ServerScript 不要
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
 
@@ -37,6 +36,7 @@ local SLIDER_GAP=IS_MOBILE and 2 or 4
 
 local BTN_OFF_COLOR=Color3.fromRGB(52,44,70)
 local BTN_ON_COLOR=Color3.fromRGB(200,100,255)
+local OPTION_COLOR=Color3.fromRGB(80,110,160)
 local ACCENT=Color3.fromRGB(255,180,80)
 local ACCENT2=Color3.fromRGB(120,110,150)
 local PANEL_BG=Color3.fromRGB(22,18,30)
@@ -61,6 +61,7 @@ local DEFAULT_CONFIG={
 	unwalkEnabled=false,antiRagdollEnabled=false,
 	autoInvisOnStealEnabled=false,
 	autoInvisOnStealMode="V1",
+	invisibleMode="V1",
 	currentWalkSpeed=30,currentGrabRadius=20,
 	grabMode="All",selectedTargetUid=nil,
 	INSTANT_HOLD_TIME=0.05,AUTO_RETURN_DELAY=0.1,
@@ -165,7 +166,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v2.0 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v2.1 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.BuilderSansExtraBold
@@ -471,9 +472,9 @@ local bypassModeBtn=makeButton(stealPage,"Bypass Mode: OFF",0,28+BH+GAP,BW,BH,BT
 bypassModeBtn.ZIndex=5
 local autoInvisOnStealBtn=makeButton(stealPage,"Auto Invis on Steal: OFF",0,28+(BH+GAP)*2,BW,BH,BTN_OFF_COLOR,true)
 autoInvisOnStealBtn.ZIndex=5
--- ★ 新規: Auto Invis Type 切替ボタン
-local autoInvisOnStealModeBtn=makeButton(stealPage,"Invis Type: V1",0,28+(BH+GAP)*3,BW,BH,BTN_OFF_COLOR,true)
+local autoInvisOnStealModeBtn=makeButton(stealPage,"Mode: V1",0,28+(BH+GAP)*3,BW,BH,OPTION_COLOR,true)
 autoInvisOnStealModeBtn.ZIndex=5
+autoInvisOnStealModeBtn.Visible=false
 
 local tweenSliderY=28+(BH+GAP)*4+8
 local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(SAVED_CONFIG.currentSpeed or 200),SAVED_CONFIG.currentSpeed or 200)
@@ -481,14 +482,15 @@ local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(S
 local togglePage=tabPages["Toggles"]
 local TOGGLE_TOP=2
 local TOGGLE_STEP=BH+GAP
-local togglesCount=5
 local noclipBtn=makeButton(togglePage,"Noclip: OFF",0,TOGGLE_TOP+TOGGLE_STEP*0,BW,BH,BTN_OFF_COLOR,true)
 local infiniteJumpBtn=makeButton(togglePage,"Inf Jump: OFF",0,TOGGLE_TOP+TOGGLE_STEP*1,BW,BH,BTN_OFF_COLOR,true)
 local invisibleBtn=makeButton(togglePage,"Invisible: OFF",0,TOGGLE_TOP+TOGGLE_STEP*2,BW,BH,BTN_OFF_COLOR,true)
+local invisibleModeBtn=makeButton(togglePage,"Mode: V1",0,TOGGLE_TOP+TOGGLE_STEP*3,BW,BH,OPTION_COLOR,true)
+invisibleModeBtn.Visible=false
 local autoGrabBtn=makeButton(togglePage,"Auto Grab: OFF",0,TOGGLE_TOP+TOGGLE_STEP*3,BW,BH,BTN_OFF_COLOR,true)
 local antiRagdollBtn=makeButton(togglePage,"Anti Ragdoll: OFF",0,TOGGLE_TOP+TOGGLE_STEP*4,BW,BH,BTN_OFF_COLOR,true)
 
-local adjustHeaderY=TOGGLE_TOP+TOGGLE_STEP*togglesCount+4
+local adjustHeaderY=TOGGLE_TOP+TOGGLE_STEP*5+4
 local adjustHeader=makeSectionHeader(togglePage,adjustHeaderY,"ADJUST")
 
 local afterTogglesY=adjustHeaderY+16+4
@@ -819,6 +821,7 @@ M.SLIDER_BLOCK_H=SLIDER_BLOCK_H
 M.SLIDER_GAP=SLIDER_GAP
 M.BTN_OFF_COLOR=BTN_OFF_COLOR
 M.BTN_ON_COLOR=BTN_ON_COLOR
+M.OPTION_COLOR=OPTION_COLOR
 M.HAS_FILESYSTEM=HAS_FILESYSTEM
 M.getConfigPath=getConfigPath
 M.DEFAULT_CONFIG=DEFAULT_CONFIG
@@ -848,6 +851,7 @@ M.autoStealAllBtn=autoStealAllBtn
 M.noclipBtn=noclipBtn
 M.infiniteJumpBtn=infiniteJumpBtn
 M.invisibleBtn=invisibleBtn
+M.invisibleModeBtn=invisibleModeBtn
 M.autoGrabBtn=autoGrabBtn
 M.optimizerBtn=optimizerBtn
 M.unwalkBtn=unwalkBtn
@@ -872,6 +876,7 @@ M.targetListFrame=targetListFrame
 M.movementPanel=movementPanel
 M.laggerPanel=laggerPanel
 M.switchTab=switchTab
+M.adjustHeader=adjustHeader
 M.SPEED_MIN=SPEED_MIN
 M.SPEED_MAX=SPEED_MAX
 M.WALKSPEED_MIN=WALKSPEED_MIN
@@ -911,7 +916,8 @@ local UI={
 	autoInvisOnStealModeBtn=M.autoInvisOnStealModeBtn,
 	autoStealAllBtn=M.autoStealAllBtn,
 	noclipBtn=M.noclipBtn, infiniteJumpBtn=M.infiniteJumpBtn,
-	invisibleBtn=M.invisibleBtn, autoGrabBtn=M.autoGrabBtn, optimizerBtn=M.optimizerBtn,
+	invisibleBtn=M.invisibleBtn, invisibleModeBtn=M.invisibleModeBtn,
+	autoGrabBtn=M.autoGrabBtn, optimizerBtn=M.optimizerBtn,
 	unwalkBtn=M.unwalkBtn, antiRagdollBtn=M.antiRagdollBtn,
 	openGrabWindowBtn=M.openGrabWindowBtn, resetConfigBtn=M.resetConfigBtn,
 	grabModeAllBtn=M.grabModeAllBtn, grabModeTargetBtn=M.grabModeTargetBtn,
@@ -919,12 +925,14 @@ local UI={
 	tweenSlider=M.tweenSlider, wsSlider=M.wsSlider, grabRadiusSlider=M.grabRadiusSlider,
 	statusLabel=M.statusLabel, targetDisplayLabel=M.targetDisplayLabel,
 	targetListFrame=M.targetListFrame, movementPanel=M.movementPanel,
+	adjustHeader=M.adjustHeader,
 }
 
 local CFG=M.DEFAULT_CONFIG
 local SAVED=M.SAVED_CONFIG
 local BTN_OFF=M.BTN_OFF_COLOR
 local BTN_ON=M.BTN_ON_COLOR
+local OPTION_COLOR=M.OPTION_COLOR
 local HAS_FS=M.HAS_FILESYSTEM
 local SPEED_MIN=M.SPEED_MIN
 local SPEED_MAX=M.SPEED_MAX
@@ -937,6 +945,8 @@ local FS=M.FS
 local FS_SMALL=M.FS_SMALL
 local BH=M.BH
 local GAP=M.GAP
+local SLIDER_BLOCK_H=M.SLIDER_BLOCK_H
+local SLIDER_GAP=M.SLIDER_GAP
 
 local playerJoinTimes = {}
 for _, p in ipairs(Players:GetPlayers()) do
@@ -953,6 +963,7 @@ local S={
 	noclipEnabled=SAVED.noclipEnabled or false,
 	infiniteJumpEnabled=SAVED.infiniteJumpEnabled or false,
 	invisibleEnabled=SAVED.invisibleEnabled or false,
+	invisibleMode=SAVED.invisibleMode or "V1",
 	autoGrabEnabled=SAVED.autoGrabEnabled or false,
 	optimizerEnabled=SAVED.optimizerEnabled or false,
 	optimizerLevel=SAVED.optimizerLevel or 0,
@@ -1082,8 +1093,6 @@ local CONST={
 	BYPASS_SPIN_DURATION=1.2,
 	BYPASS_SPIN_SPEED=2,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
-	BYPASS_FORWARD_TWEEN_DELAY=0.3,
-	-- ★ Bypass Forward TP 用の新定数
 	BYPASS_FORWARD_CHAIN_STEP=3,
 	BYPASS_FORWARD_CHAIN_COUNT=3,
 	BYPASS_FORWARD_CHAIN_INTERVAL=0.05,
@@ -1132,6 +1141,7 @@ function F.persistConfig()
 	SAVED.noclipEnabled=S.noclipEnabled
 	SAVED.infiniteJumpEnabled=S.infiniteJumpEnabled
 	SAVED.invisibleEnabled=S.invisibleEnabled
+	SAVED.invisibleMode=S.invisibleMode
 	SAVED.autoGrabEnabled=S.autoGrabEnabled
 	SAVED.optimizerEnabled=S.optimizerEnabled
 	SAVED.optimizerLevel=S.optimizerLevel
@@ -1208,27 +1218,32 @@ function F.updateToggle(btn,label,enabled)
 	btn.Text=label..(enabled and ": ON" or ": OFF")
 	btn.BackgroundColor3=enabled and BTN_ON or BTN_OFF
 end
+
+-- ★ Invisible: シンプルな ON/OFF 表示 (mode は別ボタン)
 function F.updateInvisibleButton()
 	if not UI.invisibleBtn then return end
-	local text, color
-	if S.invisibleEnabled then
-		text = "Invisible: V1"
-		color = BTN_ON
-	elseif S.invisV2Enabled then
-		text = "Invisible: V2"
-		color = BTN_ON
-	else
-		text = "Invisible: OFF"
-		color = BTN_OFF
-	end
-	UI.invisibleBtn.Text = text
-	UI.invisibleBtn.BackgroundColor3 = color
+	local active = S.invisibleEnabled or S.invisV2Enabled
+	UI.invisibleBtn.Text = active and "Invisible: ON" or "Invisible: OFF"
+	UI.invisibleBtn.BackgroundColor3 = active and BTN_ON or BTN_OFF
 end
+
+-- ★ Invisible Mode: V1/V2 選択ボタン (Invisible ON 時のみ表示)
+function F.updateInvisibleModeButton()
+	if not UI.invisibleModeBtn then return end
+	UI.invisibleModeBtn.Text = "Mode: " .. S.invisibleMode
+	UI.invisibleModeBtn.BackgroundColor3 = OPTION_COLOR
+	local active = S.invisibleEnabled or S.invisV2Enabled
+	UI.invisibleModeBtn.Visible = active
+end
+
+-- ★ Auto Invis Mode: V1/V2 選択ボタン (Auto Invis ON 時のみ表示)
 function F.updateAutoInvisModeButton()
 	if not UI.autoInvisOnStealModeBtn then return end
-	UI.autoInvisOnStealModeBtn.Text = "Invis Type: " .. S.autoInvisOnStealMode
-	UI.autoInvisOnStealModeBtn.BackgroundColor3 = (S.autoInvisOnStealMode == "V2") and BTN_ON or BTN_OFF
+	UI.autoInvisOnStealModeBtn.Text = "Mode: " .. S.autoInvisOnStealMode
+	UI.autoInvisOnStealModeBtn.BackgroundColor3 = OPTION_COLOR
+	UI.autoInvisOnStealModeBtn.Visible = S.autoInvisOnStealEnabled
 end
+
 function F.updateOptimizerButton()
 	if not UI.optimizerBtn then return end
 	local lv=S.optimizerLevel
@@ -1236,10 +1251,80 @@ function F.updateOptimizerButton()
 	UI.optimizerBtn.Text=txt
 	UI.optimizerBtn.BackgroundColor3=(lv>0) and BTN_ON or BTN_OFF
 end
+
+-- ★ Toggles タブの動的レイアウト
+function F.updateTogglesLayout()
+	if not UI.togglePage then return end
+	local y = 2
+	local step = BH + GAP
+	local function place(btn)
+		if btn then
+			btn.Position = UDim2.new(0, 0, 0, y)
+			y = y + step
+		end
+	end
+	place(UI.noclipBtn)
+	place(UI.infiniteJumpBtn)
+	place(UI.invisibleBtn)
+	if UI.invisibleModeBtn and UI.invisibleModeBtn.Visible then
+		place(UI.invisibleModeBtn)
+	end
+	place(UI.autoGrabBtn)
+	place(UI.antiRagdollBtn)
+	
+	local adjustHeaderY = y + 4
+	if UI.adjustHeader then UI.adjustHeader.Position = UDim2.new(0, 0, 0, adjustHeaderY) end
+	
+	local afterTogglesY = adjustHeaderY + 16 + 4
+	if UI.wsSlider then
+		UI.wsSlider.title.Position = UDim2.new(0, 0, 0, afterTogglesY)
+		UI.wsSlider.valLabel.Position = UDim2.new(1, -54, 0, afterTogglesY)
+		UI.wsSlider.bar.Position = UDim2.new(0, 0, 0, afterTogglesY + 17)
+	end
+	
+	local grabRadiusSliderY = afterTogglesY + SLIDER_BLOCK_H + SLIDER_GAP
+	if UI.grabRadiusSlider then
+		UI.grabRadiusSlider.title.Position = UDim2.new(0, 0, 0, grabRadiusSliderY)
+		UI.grabRadiusSlider.valLabel.Position = UDim2.new(1, -54, 0, grabRadiusSliderY)
+		UI.grabRadiusSlider.bar.Position = UDim2.new(0, 0, 0, grabRadiusSliderY + 17)
+	end
+	
+	local bottomButtonsY = grabRadiusSliderY + SLIDER_BLOCK_H + 8
+	if UI.openGrabWindowBtn then UI.openGrabWindowBtn.Position = UDim2.new(0, 0, 0, bottomButtonsY) end
+	if UI.resetConfigBtn then UI.resetConfigBtn.Position = UDim2.new(0, 0, 0, bottomButtonsY + step) end
+end
+
+-- ★ Steal タブの動的レイアウト
+function F.updateStealLayout()
+	if not UI.stealPage then return end
+	local y = 28
+	local step = BH + GAP
+	local function place(btn)
+		if btn then
+			btn.Position = UDim2.new(0, 0, 0, y)
+			y = y + step
+		end
+	end
+	place(UI.autoReturnBtn)
+	place(UI.bypassModeBtn)
+	place(UI.autoInvisOnStealBtn)
+	if UI.autoInvisOnStealModeBtn and UI.autoInvisOnStealModeBtn.Visible then
+		place(UI.autoInvisOnStealModeBtn)
+	end
+	
+	local tweenSliderY = y + 8
+	if UI.tweenSlider then
+		UI.tweenSlider.title.Position = UDim2.new(0, 0, 0, tweenSliderY)
+		UI.tweenSlider.valLabel.Position = UDim2.new(1, -54, 0, tweenSliderY)
+		UI.tweenSlider.bar.Position = UDim2.new(0, 0, 0, tweenSliderY + 17)
+	end
+end
+
 function F.refreshToggles()
 	F.updateToggle(UI.noclipBtn,"Noclip",S.noclipEnabled)
 	F.updateToggle(UI.infiniteJumpBtn,"Inf Jump",S.infiniteJumpEnabled)
 	F.updateInvisibleButton()
+	F.updateInvisibleModeButton()
 	F.updateToggle(UI.autoGrabBtn,"Auto Grab",S.autoGrabEnabled)
 	F.updateToggle(UI.antiRagdollBtn,"Anti Ragdoll",S.antiRagdollEnabled)
 	F.updateToggle(UI.unwalkBtn,"UnWalk",S.unwalkEnabled)
@@ -1253,6 +1338,8 @@ function F.refreshToggles()
 		UI.autoStealAllBtn.BackgroundColor3 = show and BTN_ON or BTN_OFF
 	end
 	F.updateOptimizerButton()
+	F.updateTogglesLayout()
+	F.updateStealLayout()
 end
 
 function F.isPlayerRecentlyJoined(p)
@@ -1814,7 +1901,6 @@ function F.setAutoInvisOnSteal(enabled)
 	end
 end
 
--- ★ V1/V2 対応に更新
 function F.maybeAutoInvisForSteal()
 	if not S.autoInvisOnStealEnabled then return end
 	if S.autoInvisOnStealMode == "V2" then
@@ -1977,7 +2063,7 @@ function F.setInfiniteJump(enabled)
 	end
 end
 
--- ===== Invisible V1 (地下) =====
+-- ===== Invisible V1 =====
 function F.destroyGhost()
 	if S.invisibleGhostFolder then
 		pcall(function() S.invisibleGhostFolder:Destroy() end)
@@ -2450,6 +2536,7 @@ function F.setInvisible(enabled)
 	S.invisibleEnabled=enabled
 	if enabled then
 		S.invisibleAutoDisabled = false
+		S.invisibleMode = "V1"
 	end
 	F.refreshToggles()
 	F.persistConfig()
@@ -2799,6 +2886,7 @@ function F.setInvisibleV2(enabled)
 		S.invisV2LastCheck = 0
 		S.invisV2Suspend = false
 		S.invisV2SuspendPos = nil
+		S.invisibleMode = "V2"
 	end
 	F.refreshToggles()
 	F.persistConfig()
@@ -3706,7 +3794,6 @@ function F.runAutoGrab()
 		if now-S.lastStealTime<CONST.STEAL_COOLDOWN then return end
 		if S.bypassInProgress then return end
 		if S.isTeleporting then return end
-		-- ★ V2 suspend もチェック
 		if S.invisibleSuspend or S.invisV2Suspend then return end
 		if S.surfaceForTool then return end
 
@@ -3736,7 +3823,6 @@ function F.runAutoGrab()
 
 		task.spawn(function()
 			local ok, err = pcall(function()
-				-- ★ V1/V2 両対応の auto invis 起動
 				F.maybeAutoInvisForSteal()
 
 				local part = F.getPromptPart(prompt)
@@ -3789,7 +3875,6 @@ function F.setAutoGrab(enabled)
 		S.lastAutoGrabCheck=os.clock()
 		S.autoGrabConn=RunService.Heartbeat:Connect(function()
 			if not S.autoGrabEnabled then return end
-			-- ★ V2 suspend もチェック
 			if S.invisibleSuspend or S.invisV2Suspend then return end
 			if S.surfaceForTool then return end
 			if S.bypassInProgress then return end
@@ -4199,7 +4284,6 @@ function F.instantSteal()
 	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
 	F.setStatus("Insta Steal: 盗み実行中...",Color3.fromRGB(0,180,255))
 
-	-- ★ V1/V2 両対応の auto invis 起動
 	F.maybeAutoInvisForSteal()
 
 	local resolvedPos=F.resolveTargetPosition(tpTargetPos)
@@ -4273,7 +4357,7 @@ function F.instantSteal()
 	end
 end
 
--- ★ Bypass Forward TP: TP → (+3 studs 高速 TP × 3) の連鎖
+-- ★ Bypass Forward TP: (tp → -3 → tp → -3) × 3回 の高速振動
 function F.forwardTeleport()
 	local now=os.clock()
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
@@ -4300,30 +4384,63 @@ function F.forwardTeleport()
 	S.isTeleporting=true
 
 	if S.bypassModeEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
-		-- 1回目: 即時TP
+		local savedForward = forward
+		local backPos = targetPos - savedForward * CONST.BYPASS_FORWARD_CHAIN_STEP
+		
+		-- 初回 TP (フル instant)
 		F.doInstantTeleport(char, root, targetPos)
 		F.setStatus(("Forward TP (Bypass): %.0f studs"):format(FORWARD_TP_DISTANCE), Color3.fromRGB(0,180,255))
-
-		-- 2回目以降: +3 studs を3回高速で連鎖
-		local savedForward = forward
-		local baseTarget = targetPos
+		
+		-- 高速振動: (target → back-3 → target → back-3) × 3回
 		task.spawn(function()
 			for i=1, CONST.BYPASS_FORWARD_CHAIN_COUNT do
+				-- Step 1: target へ再度 TP
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
 				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
 				local curRoot = char:FindFirstChild("HumanoidRootPart")
 				if not curRoot then S.isTeleporting = false; return end
-				baseTarget = baseTarget + savedForward * CONST.BYPASS_FORWARD_CHAIN_STEP
-				curRoot.CFrame = CFrame.new(baseTarget, baseTarget + savedForward)
+				curRoot.CFrame = CFrame.new(targetPos, targetPos + savedForward)
+				curRoot.AssemblyLinearVelocity = Vector3.zero
+				curRoot.AssemblyAngularVelocity = Vector3.zero
+				
+				-- Step 2: 3 studs back
+				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
+				if player.Character ~= char then S.isTeleporting = false; return end
+				if not S.bypassModeEnabled then S.isTeleporting = false; return end
+				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
+				curRoot = char:FindFirstChild("HumanoidRootPart")
+				if not curRoot then S.isTeleporting = false; return end
+				curRoot.CFrame = CFrame.new(backPos, backPos + savedForward)
+				curRoot.AssemblyLinearVelocity = Vector3.zero
+				curRoot.AssemblyAngularVelocity = Vector3.zero
+				
+				-- Step 3: target へ
+				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
+				if player.Character ~= char then S.isTeleporting = false; return end
+				if not S.bypassModeEnabled then S.isTeleporting = false; return end
+				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
+				curRoot = char:FindFirstChild("HumanoidRootPart")
+				if not curRoot then S.isTeleporting = false; return end
+				curRoot.CFrame = CFrame.new(targetPos, targetPos + savedForward)
+				curRoot.AssemblyLinearVelocity = Vector3.zero
+				curRoot.AssemblyAngularVelocity = Vector3.zero
+				
+				-- Step 4: 3 studs back 再度
+				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
+				if player.Character ~= char then S.isTeleporting = false; return end
+				if not S.bypassModeEnabled then S.isTeleporting = false; return end
+				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
+				curRoot = char:FindFirstChild("HumanoidRootPart")
+				if not curRoot then S.isTeleporting = false; return end
+				curRoot.CFrame = CFrame.new(backPos, backPos + savedForward)
 				curRoot.AssemblyLinearVelocity = Vector3.zero
 				curRoot.AssemblyAngularVelocity = Vector3.zero
 			end
 			S.isTeleporting = false
 			S.lastTeleportTime = os.clock()
-			local totalDist = FORWARD_TP_DISTANCE + CONST.BYPASS_FORWARD_CHAIN_STEP * CONST.BYPASS_FORWARD_CHAIN_COUNT
-			F.setStatus(("Forward TP (Bypass chain): %.0f studs"):format(totalDist), Color3.fromRGB(0,180,255))
+			F.setStatus("Forward TP (Bypass chain): complete", Color3.fromRGB(0,180,255))
 		end)
 	else
 		F.doInstantTeleport(char,root,targetPos)
@@ -4475,12 +4592,11 @@ if UI.autoInvisOnStealBtn then
 		pcall(function() F.setAutoInvisOnSteal(not S.autoInvisOnStealEnabled) end)
 	end)
 end
--- ★ Auto Invis Type 切替
 if UI.autoInvisOnStealModeBtn then
 	UI.autoInvisOnStealModeBtn.MouseButton1Click:Connect(function()
 		pcall(function()
 			S.autoInvisOnStealMode = (S.autoInvisOnStealMode == "V1") and "V2" or "V1"
-			F.updateAutoInvisModeButton()
+			F.refreshToggles()
 			F.persistConfig()
 			F.setStatus("Invis Type: " .. S.autoInvisOnStealMode, Color3.fromRGB(200,100,255))
 		end)
@@ -4513,17 +4629,40 @@ if UI.infiniteJumpBtn then
 		end)
 	end)
 end
+-- ★ Invisible: ON/OFF トグル (mode は別ボタン)
 if UI.invisibleBtn then
 	UI.invisibleBtn.MouseButton1Click:Connect(function()
 		pcall(function()
-			if S.invisibleEnabled then
+			if S.invisibleEnabled or S.invisV2Enabled then
+				if S.invisibleEnabled then F.setInvisible(false) end
+				if S.invisV2Enabled then F.setInvisibleV2(false) end
+			else
+				if S.invisibleMode == "V2" then
+					F.setInvisibleV2(true)
+				else
+					F.setInvisible(true)
+				end
+			end
+		end)
+	end)
+end
+-- ★ Invisible Mode: V1/V2 切替
+if UI.invisibleModeBtn then
+	UI.invisibleModeBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			local newMode = (S.invisibleMode == "V1") and "V2" or "V1"
+			S.invisibleMode = newMode
+			if S.invisibleEnabled and newMode == "V2" then
 				F.setInvisible(false)
 				F.setInvisibleV2(true)
-			elseif S.invisV2Enabled then
+			elseif S.invisV2Enabled and newMode == "V1" then
 				F.setInvisibleV2(false)
-			else
 				F.setInvisible(true)
+			else
+				F.refreshToggles()
 			end
+			F.persistConfig()
+			F.setStatus("Invisible Mode: " .. newMode, Color3.fromRGB(200, 100, 255))
 		end)
 	end)
 end
@@ -4570,6 +4709,7 @@ if UI.resetConfigBtn then
 			S.noclipEnabled=false
 			S.infiniteJumpEnabled=false
 			S.invisibleEnabled=false
+			S.invisibleMode="V1"
 			S.autoGrabEnabled=false
 			S.unwalkEnabled=false
 			S.antiRagdollEnabled=false
@@ -4846,6 +4986,7 @@ pcall(function()
 	S.bypassModeEnabled = SAVED.bypassModeEnabled or false
 	S.autoInvisOnStealEnabled = SAVED.autoInvisOnStealEnabled or false
 	S.autoInvisOnStealMode = SAVED.autoInvisOnStealMode or "V1"
+	S.invisibleMode = SAVED.invisibleMode or "V1"
 	S.invisV2Enabled = SAVED.invisV2Enabled or false
 
 	F.updateModeButtons(); F.refreshToggles()
@@ -4874,7 +5015,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v2.0 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v2.1 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
