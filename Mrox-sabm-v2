@@ -1,5 +1,5 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v1.9
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.0
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
 --  ※ ServerScript 不要
 -- ============================================================
@@ -60,6 +60,7 @@ local DEFAULT_CONFIG={
 	optimizerLevel=0,
 	unwalkEnabled=false,antiRagdollEnabled=false,
 	autoInvisOnStealEnabled=false,
+	autoInvisOnStealMode="V1",
 	currentWalkSpeed=30,currentGrabRadius=20,
 	grabMode="All",selectedTargetUid=nil,
 	INSTANT_HOLD_TIME=0.05,AUTO_RETURN_DELAY=0.1,
@@ -164,10 +165,10 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v1.9 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v2.0 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
-titleLabel.Font=Enum.Font.GothamBlack
+titleLabel.Font=Enum.Font.BuilderSansExtraBold
 titleLabel.TextSize=IS_MOBILE and 11 or 13
 titleLabel.Active=false
 titleLabel.ZIndex=4
@@ -180,7 +181,7 @@ minimizeBtn.BackgroundColor3=Color3.fromRGB(70,52,100)
 minimizeBtn.BorderSizePixel=0
 minimizeBtn.Text="−"
 minimizeBtn.TextColor3=TEXT_MAIN
-minimizeBtn.Font=Enum.Font.GothamBold
+minimizeBtn.Font=Enum.Font.BuilderSansBold
 minimizeBtn.TextSize=14
 minimizeBtn.Active=true
 minimizeBtn.ZIndex=5
@@ -215,7 +216,7 @@ mroxBtn.BackgroundTransparency=1
 mroxBtn.BorderSizePixel=0
 mroxBtn.Text="Mrox"
 mroxBtn.TextColor3=Color3.new(1,1,1)
-mroxBtn.Font=Enum.Font.GothamBlack
+mroxBtn.Font=Enum.Font.BuilderSansExtraBold
 mroxBtn.TextSize=13
 mroxBtn.Active=true
 mroxBtn.ZIndex=11
@@ -247,7 +248,7 @@ for i,name in ipairs(TAB_NAMES) do
 	btn.BorderSizePixel=0
 	btn.Text=name
 	btn.TextColor3=TEXT_SUB
-	btn.Font=Enum.Font.GothamSemibold
+	btn.Font=Enum.Font.BuilderSansBold
 	btn.TextSize=IS_MOBILE and 10 or 11
 	btn.Active=true
 	btn.ZIndex=4
@@ -323,7 +324,7 @@ local function makeButton(parent:Instance,text:string,x:number,y:number,width:nu
 	b.BorderSizePixel=0
 	b.Text=text
 	b.TextColor3=TEXT_MAIN
-	b.Font=Enum.Font.GothamSemibold
+	b.Font=Enum.Font.BuilderSansBold
 	b.TextSize=FS
 	b.AutoButtonColor=true
 	b.Active=true
@@ -470,8 +471,11 @@ local bypassModeBtn=makeButton(stealPage,"Bypass Mode: OFF",0,28+BH+GAP,BW,BH,BT
 bypassModeBtn.ZIndex=5
 local autoInvisOnStealBtn=makeButton(stealPage,"Auto Invis on Steal: OFF",0,28+(BH+GAP)*2,BW,BH,BTN_OFF_COLOR,true)
 autoInvisOnStealBtn.ZIndex=5
+-- ★ 新規: Auto Invis Type 切替ボタン
+local autoInvisOnStealModeBtn=makeButton(stealPage,"Invis Type: V1",0,28+(BH+GAP)*3,BW,BH,BTN_OFF_COLOR,true)
+autoInvisOnStealModeBtn.ZIndex=5
 
-local tweenSliderY=28+(BH+GAP)*3+8
+local tweenSliderY=28+(BH+GAP)*4+8
 local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(SAVED_CONFIG.currentSpeed or 200),SAVED_CONFIG.currentSpeed or 200)
 
 local togglePage=tabPages["Toggles"]
@@ -564,7 +568,7 @@ grabTitleLabel.BackgroundTransparency=1
 grabTitleLabel.Text="Grab Settings"
 grabTitleLabel.TextColor3=Color3.new(1,1,1)
 grabTitleLabel.TextXAlignment=Enum.TextXAlignment.Left
-grabTitleLabel.Font=Enum.Font.GothamBlack
+grabTitleLabel.Font=Enum.Font.BuilderSansExtraBold
 grabTitleLabel.TextSize=FS
 grabTitleLabel.Active=false
 grabTitleLabel.ZIndex=22
@@ -577,7 +581,7 @@ grabCloseBtn.BackgroundColor3=Color3.fromRGB(200,60,60)
 grabCloseBtn.BorderSizePixel=0
 grabCloseBtn.Text="X"
 grabCloseBtn.TextColor3=Color3.new(1,1,1)
-grabCloseBtn.Font=Enum.Font.GothamBold
+grabCloseBtn.Font=Enum.Font.BuilderSansBold
 grabCloseBtn.TextSize=11
 grabCloseBtn.Active=true
 grabCloseBtn.ZIndex=23
@@ -690,7 +694,7 @@ movementTitle.Position=UDim2.new(0,0,0,0)
 movementTitle.BackgroundTransparency=1
 movementTitle.Text="· MOVEMENT ·"
 movementTitle.TextColor3=ACCENT
-movementTitle.Font=Enum.Font.GothamBlack
+movementTitle.Font=Enum.Font.BuilderSansExtraBold
 movementTitle.TextSize=FS_SMALL
 movementTitle.TextXAlignment=Enum.TextXAlignment.Center
 movementTitle.Active=false
@@ -755,7 +759,7 @@ laggerTitle.Position=UDim2.new(0,0,0,0)
 laggerTitle.BackgroundTransparency=1
 laggerTitle.Text="· LAGGER ·"
 laggerTitle.TextColor3=Color3.fromRGB(255,120,220)
-laggerTitle.Font=Enum.Font.GothamBlack
+laggerTitle.Font=Enum.Font.BuilderSansExtraBold
 laggerTitle.TextSize=FS_SMALL
 laggerTitle.TextXAlignment=Enum.TextXAlignment.Center
 laggerTitle.Active=false
@@ -839,6 +843,7 @@ M.instantResetBtn=instantResetBtn
 M.autoReturnBtn=autoReturnBtn
 M.bypassModeBtn=bypassModeBtn
 M.autoInvisOnStealBtn=autoInvisOnStealBtn
+M.autoInvisOnStealModeBtn=autoInvisOnStealModeBtn
 M.autoStealAllBtn=autoStealAllBtn
 M.noclipBtn=noclipBtn
 M.infiniteJumpBtn=infiniteJumpBtn
@@ -903,6 +908,7 @@ local UI={
 	forwardTPBtn=M.forwardTPBtn, instantResetBtn=M.instantResetBtn, autoReturnBtn=M.autoReturnBtn,
 	bypassModeBtn=M.bypassModeBtn,
 	autoInvisOnStealBtn=M.autoInvisOnStealBtn,
+	autoInvisOnStealModeBtn=M.autoInvisOnStealModeBtn,
 	autoStealAllBtn=M.autoStealAllBtn,
 	noclipBtn=M.noclipBtn, infiniteJumpBtn=M.infiniteJumpBtn,
 	invisibleBtn=M.invisibleBtn, autoGrabBtn=M.autoGrabBtn, optimizerBtn=M.optimizerBtn,
@@ -957,6 +963,7 @@ local S={
 	antiRagdollLastGoodCFrame=nil,
 	antiRagdollLastGoodPos=nil,
 	autoInvisOnStealEnabled=SAVED.autoInvisOnStealEnabled or false,
+	autoInvisOnStealMode=SAVED.autoInvisOnStealMode or "V1",
 	autoReturnEnabled=SAVED.autoReturnEnabled or false,
 	bypassModeEnabled=SAVED.bypassModeEnabled or false,
 	_bypassGlitchLastTime=0,
@@ -1076,6 +1083,10 @@ local CONST={
 	BYPASS_SPIN_SPEED=2,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
 	BYPASS_FORWARD_TWEEN_DELAY=0.3,
+	-- ★ Bypass Forward TP 用の新定数
+	BYPASS_FORWARD_CHAIN_STEP=3,
+	BYPASS_FORWARD_CHAIN_COUNT=3,
+	BYPASS_FORWARD_CHAIN_INTERVAL=0.05,
 	ANTI_RAGDOLL_HIGH_SPEED=100,
 	ANTI_RAGDOLL_RESTORE_DIST=10,
 	TWEEN_ARC_ALTITUDE=250,
@@ -1127,6 +1138,7 @@ function F.persistConfig()
 	SAVED.unwalkEnabled=S.unwalkEnabled
 	SAVED.antiRagdollEnabled=S.antiRagdollEnabled
 	SAVED.autoInvisOnStealEnabled=S.autoInvisOnStealEnabled
+	SAVED.autoInvisOnStealMode=S.autoInvisOnStealMode
 	SAVED.currentWalkSpeed=S.currentWalkSpeed
 	SAVED.currentGrabRadius=S.currentGrabRadius
 	SAVED.grabMode=S.grabMode
@@ -1212,6 +1224,11 @@ function F.updateInvisibleButton()
 	UI.invisibleBtn.Text = text
 	UI.invisibleBtn.BackgroundColor3 = color
 end
+function F.updateAutoInvisModeButton()
+	if not UI.autoInvisOnStealModeBtn then return end
+	UI.autoInvisOnStealModeBtn.Text = "Invis Type: " .. S.autoInvisOnStealMode
+	UI.autoInvisOnStealModeBtn.BackgroundColor3 = (S.autoInvisOnStealMode == "V2") and BTN_ON or BTN_OFF
+end
 function F.updateOptimizerButton()
 	if not UI.optimizerBtn then return end
 	local lv=S.optimizerLevel
@@ -1229,6 +1246,7 @@ function F.refreshToggles()
 	F.updateToggle(UI.autoReturnBtn,"Auto Return",S.autoReturnEnabled)
 	F.updateToggle(UI.bypassModeBtn,"Bypass Mode",S.bypassModeEnabled)
 	F.updateToggle(UI.autoInvisOnStealBtn,"Auto Invis on Steal",S.autoInvisOnStealEnabled)
+	F.updateAutoInvisModeButton()
 	if UI.autoStealAllBtn then
 		local show = S.autoStealAllEnabled or S.autoStealAllActive
 		UI.autoStealAllBtn.Text = "Auto Steal All"..(show and ": ON" or ": OFF")
@@ -1790,25 +1808,40 @@ function F.setAutoInvisOnSteal(enabled)
 	F.refreshToggles()
 	F.persistConfig()
 	if enabled then
-		F.setStatus("Auto Invis on Steal ON", Color3.fromRGB(0, 220, 255))
+		F.setStatus("Auto Invis on Steal ON ("..S.autoInvisOnStealMode..")", Color3.fromRGB(0, 220, 255))
 	else
 		F.setStatus("Auto Invis on Steal OFF", Color3.fromRGB(180, 180, 190))
 	end
 end
 
+-- ★ V1/V2 対応に更新
 function F.maybeAutoInvisForSteal()
 	if not S.autoInvisOnStealEnabled then return end
-	if S.invisibleEnabled then return end
-	if S.invisV2Enabled then return end
-	local char = player.Character
-	if not char then return end
-	local root = char:FindFirstChild("HumanoidRootPart")
-	if not root then return end
-	F.setInvisible(true)
-	local waitStart = os.clock()
-	while os.clock() - waitStart < 0.6 do
-		if S.invisibleEnabled and S.invisibleVirtualPos then break end
-		RunService.Heartbeat:Wait()
+	if S.autoInvisOnStealMode == "V2" then
+		if S.invisV2Enabled then return end
+		local char = player.Character
+		if not char then return end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+		F.setInvisibleV2(true)
+		local waitStart = os.clock()
+		while os.clock() - waitStart < 0.6 do
+			if S.invisV2Enabled and S.invisV2GroundPos then break end
+			RunService.Heartbeat:Wait()
+		end
+	else
+		if S.invisibleEnabled then return end
+		if S.invisV2Enabled then return end
+		local char = player.Character
+		if not char then return end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+		F.setInvisible(true)
+		local waitStart = os.clock()
+		while os.clock() - waitStart < 0.6 do
+			if S.invisibleEnabled and S.invisibleVirtualPos then break end
+			RunService.Heartbeat:Wait()
+		end
 	end
 end
 
@@ -2296,7 +2329,6 @@ function F.updateInvisibleMovement(humanoid, dt)
 	return isMoving
 end
 
--- ★ V1 用 自動解除 (盗み中 or autoInvisOnSteal 時に基地接近で発動)
 function F.checkInvisibleAutoDisable()
 	if not S.invisibleEnabled then return end
 	if S.isTeleporting then return end
@@ -2316,7 +2348,6 @@ function F.checkInvisibleAutoDisable()
 	end
 end
 
--- ★ V2 用 自動解除
 function F.checkInvisV2AutoDisable()
 	if not S.invisV2Enabled then return end
 	if S.isTeleporting then return end
@@ -2505,7 +2536,7 @@ function F.setInvisible(enabled)
 	end
 end
 
--- ===== Invisible V2 (上空Y+120 + ゴースト地上 + 地上視点) =====
+-- ===== Invisible V2 =====
 function F.destroyInvisV2Ghost()
 	if S.invisV2GhostFolder then
 		pcall(function() S.invisV2GhostFolder:Destroy() end)
@@ -3058,12 +3089,10 @@ function F.triggerPrompt(prompt)
 	end)
 end
 
--- ★ V2 分岐を追加
 function F.triggerPromptAtPosition(prompt, surfacePos)
 	if not prompt or not prompt.Parent then return end
 	if not prompt:IsDescendantOf(workspace) then return end
 
-	-- ★ V2 処理：本体を一時的に地表へ降ろしてプロンプト発火
 	if S.invisV2Enabled then
 		local char=player.Character
 		if not char then F.triggerPrompt(prompt); return end
@@ -3300,7 +3329,6 @@ function F.walkBackHold(root, originPos, holdTime)
 	root.AssemblyAngularVelocity = Vector3.zero
 end
 
--- ★ V2 分岐を追加
 function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 	if not prompt or not prompt.Parent then return false end
 	if not promptPos then return false end
@@ -3310,7 +3338,6 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 	local stealSuccess = false
 
 	local ok, err = pcall(function()
-		-- V1 path
 		if S.invisibleEnabled then
 			local part = F.getPromptPart(prompt)
 			local beforeEnabled = prompt.Enabled
@@ -3333,7 +3360,6 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 			return
 		end
 
-		-- ★ V2 path
 		if S.invisV2Enabled then
 			local part = F.getPromptPart(prompt)
 			local beforeEnabled = prompt.Enabled
@@ -3351,7 +3377,6 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 			return
 		end
 
-		-- Normal path (no invis)
 		local char=player.Character
 		if not char then return end
 		local root=char:FindFirstChild("HumanoidRootPart")
@@ -3681,7 +3706,8 @@ function F.runAutoGrab()
 		if now-S.lastStealTime<CONST.STEAL_COOLDOWN then return end
 		if S.bypassInProgress then return end
 		if S.isTeleporting then return end
-		if S.invisibleSuspend then return end
+		-- ★ V2 suspend もチェック
+		if S.invisibleSuspend or S.invisV2Suspend then return end
 		if S.surfaceForTool then return end
 
 		local pos=F.getEffectivePosition()
@@ -3710,15 +3736,8 @@ function F.runAutoGrab()
 
 		task.spawn(function()
 			local ok, err = pcall(function()
-				if S.autoInvisOnStealEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
-					F.setInvisible(true)
-					local waitStart = os.clock()
-					while os.clock() - waitStart < 0.6 do
-						if S.invisibleEnabled and S.invisibleVirtualPos then break end
-						RunService.Heartbeat:Wait()
-					end
-					RunService.Heartbeat:Wait()
-				end
+				-- ★ V1/V2 両対応の auto invis 起動
+				F.maybeAutoInvisForSteal()
 
 				local part = F.getPromptPart(prompt)
 				local beforeEnabled = prompt.Enabled
@@ -3770,7 +3789,8 @@ function F.setAutoGrab(enabled)
 		S.lastAutoGrabCheck=os.clock()
 		S.autoGrabConn=RunService.Heartbeat:Connect(function()
 			if not S.autoGrabEnabled then return end
-			if S.invisibleSuspend then return end
+			-- ★ V2 suspend もチェック
+			if S.invisibleSuspend or S.invisV2Suspend then return end
 			if S.surfaceForTool then return end
 			if S.bypassInProgress then return end
 			if S.autoStealAllEnabled or S.autoStealAllActive then return end
@@ -4179,15 +4199,8 @@ function F.instantSteal()
 	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
 	F.setStatus("Insta Steal: 盗み実行中...",Color3.fromRGB(0,180,255))
 
-	if S.autoInvisOnStealEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
-		F.setInvisible(true)
-		local waitStart = os.clock()
-		while os.clock() - waitStart < 0.6 do
-			if S.invisibleEnabled and S.invisibleVirtualPos then break end
-			RunService.Heartbeat:Wait()
-		end
-		RunService.Heartbeat:Wait()
-	end
+	-- ★ V1/V2 両対応の auto invis 起動
+	F.maybeAutoInvisForSteal()
 
 	local resolvedPos=F.resolveTargetPosition(tpTargetPos)
 	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or (S.invisV2Enabled and S.invisV2GroundPos) or root.Position
@@ -4260,6 +4273,7 @@ function F.instantSteal()
 	end
 end
 
+-- ★ Bypass Forward TP: TP → (+3 studs 高速 TP × 3) の連鎖
 function F.forwardTeleport()
 	local now=os.clock()
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
@@ -4286,29 +4300,30 @@ function F.forwardTeleport()
 	S.isTeleporting=true
 
 	if S.bypassModeEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
+		-- 1回目: 即時TP
 		F.doInstantTeleport(char, root, targetPos)
-		S.isTeleporting = false
-		S.lastTeleportTime = os.clock()
 		F.setStatus(("Forward TP (Bypass): %.0f studs"):format(FORWARD_TP_DISTANCE), Color3.fromRGB(0,180,255))
 
+		-- 2回目以降: +3 studs を3回高速で連鎖
 		local savedForward = forward
+		local baseTarget = targetPos
 		task.spawn(function()
-			task.wait(CONST.BYPASS_FORWARD_TWEEN_DELAY)
-			if player.Character ~= char then return end
-			if not S.bypassModeEnabled then return end
-			if S.invisibleEnabled or S.invisV2Enabled then return end
-			if S.isTeleporting then return end
-			local curRoot = char:FindFirstChild("HumanoidRootPart")
-			if not curRoot then return end
-			local curPos = curRoot.Position
-			local tweenTarget = curPos + savedForward * FORWARD_TP_DISTANCE
-			S.isTeleporting = true
-			F.setStatus("Forward TP (Bypass/Tween)...", Color3.fromRGB(0,180,255))
-			F.doTweenTeleport(char, curRoot, tweenTarget, S.currentSpeed * 0.7, function()
-				S.isTeleporting = false
-				S.lastTeleportTime = os.clock()
-				F.setStatus(("Forward TP (Bypass/Tween): %.0f studs"):format(FORWARD_TP_DISTANCE*2), Color3.fromRGB(0,180,255))
-			end)
+			for i=1, CONST.BYPASS_FORWARD_CHAIN_COUNT do
+				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
+				if player.Character ~= char then S.isTeleporting = false; return end
+				if not S.bypassModeEnabled then S.isTeleporting = false; return end
+				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
+				local curRoot = char:FindFirstChild("HumanoidRootPart")
+				if not curRoot then S.isTeleporting = false; return end
+				baseTarget = baseTarget + savedForward * CONST.BYPASS_FORWARD_CHAIN_STEP
+				curRoot.CFrame = CFrame.new(baseTarget, baseTarget + savedForward)
+				curRoot.AssemblyLinearVelocity = Vector3.zero
+				curRoot.AssemblyAngularVelocity = Vector3.zero
+			end
+			S.isTeleporting = false
+			S.lastTeleportTime = os.clock()
+			local totalDist = FORWARD_TP_DISTANCE + CONST.BYPASS_FORWARD_CHAIN_STEP * CONST.BYPASS_FORWARD_CHAIN_COUNT
+			F.setStatus(("Forward TP (Bypass chain): %.0f studs"):format(totalDist), Color3.fromRGB(0,180,255))
 		end)
 	else
 		F.doInstantTeleport(char,root,targetPos)
@@ -4460,6 +4475,17 @@ if UI.autoInvisOnStealBtn then
 		pcall(function() F.setAutoInvisOnSteal(not S.autoInvisOnStealEnabled) end)
 	end)
 end
+-- ★ Auto Invis Type 切替
+if UI.autoInvisOnStealModeBtn then
+	UI.autoInvisOnStealModeBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			S.autoInvisOnStealMode = (S.autoInvisOnStealMode == "V1") and "V2" or "V1"
+			F.updateAutoInvisModeButton()
+			F.persistConfig()
+			F.setStatus("Invis Type: " .. S.autoInvisOnStealMode, Color3.fromRGB(200,100,255))
+		end)
+	end)
+end
 if UI.autoStealAllBtn then
 	UI.autoStealAllBtn.MouseButton1Click:Connect(function()
 		pcall(function()
@@ -4548,6 +4574,7 @@ if UI.resetConfigBtn then
 			S.unwalkEnabled=false
 			S.antiRagdollEnabled=false
 			S.autoInvisOnStealEnabled=false
+			S.autoInvisOnStealMode="V1"
 			S.optimizerLevel=0
 			S.currentWalkSpeed=CFG.currentWalkSpeed
 			S.currentGrabRadius=CFG.currentGrabRadius
@@ -4818,6 +4845,7 @@ pcall(function()
 	S.autoReturnEnabled = SAVED.autoReturnEnabled or false
 	S.bypassModeEnabled = SAVED.bypassModeEnabled or false
 	S.autoInvisOnStealEnabled = SAVED.autoInvisOnStealEnabled or false
+	S.autoInvisOnStealMode = SAVED.autoInvisOnStealMode or "V1"
 	S.invisV2Enabled = SAVED.invisV2Enabled or false
 
 	F.updateModeButtons(); F.refreshToggles()
@@ -4846,7 +4874,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v1.9 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v2.0 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
