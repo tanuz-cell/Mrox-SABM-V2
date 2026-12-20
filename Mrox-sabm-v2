@@ -1,5 +1,5 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - 修正版
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - Invisible v2 追加版
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
@@ -34,7 +34,6 @@ local FS_SMALL=IS_PC and 11 or (IS_TABLET and 9 or 9)
 local SLIDER_BLOCK_H=IS_MOBILE and 24 or (IS_TABLET and 28 or 32)
 local SLIDER_GAP=IS_MOBILE and 2 or 4
 
--- ★ 配色をパーソナルな紫/オレンジ系に変更
 local BTN_OFF_COLOR=Color3.fromRGB(52,44,70)
 local BTN_ON_COLOR=Color3.fromRGB(200,100,255)
 local ACCENT=Color3.fromRGB(255,180,80)
@@ -64,6 +63,8 @@ local DEFAULT_CONFIG={
 	INSTANT_HOLD_TIME=0.05,AUTO_RETURN_DELAY=0.1,
 	lagSwitchEnabled=false,lagStrength=16000,lagMethod="Packet",
 	semiTPWalkEnabled=false,semiTPWalkSpeed=50,
+	bypassCloneEnabled=false,
+	invisV2Enabled=false,
 }
 
 local function loadConfig():{[string]:any}
@@ -428,7 +429,12 @@ local autoReturnBtn=makeButton(stealPage,"Auto Return: OFF",0,28,BW,BH,BTN_OFF_C
 autoReturnBtn.ZIndex=5
 local bypassModeBtn=makeButton(stealPage,"Bypass Mode: OFF",0,28+BH+GAP,BW,BH,BTN_OFF_COLOR)
 bypassModeBtn.ZIndex=5
-local autoInvisOnStealBtn=makeButton(stealPage,"Auto Invis on Steal: OFF",0,28+(BH+GAP)*2,BW,BH,BTN_OFF_COLOR)
+-- ★ 追加: Open Bypass Panel ボタン（Bypass Mode ON 時のみ表示）
+local bypassPanelBtnY=28+(BH+GAP)*2
+local openBypassPanelBtn=makeButton(stealPage,"Open Bypass Panel",0,bypassPanelBtnY,BW,BH,BTN_OFF_COLOR)
+openBypassPanelBtn.ZIndex=5
+openBypassPanelBtn.Visible=false
+local autoInvisOnStealBtn=makeButton(stealPage,"Auto Invis on Steal: OFF",0,bypassPanelBtnY,BW,BH,BTN_OFF_COLOR)
 autoInvisOnStealBtn.ZIndex=5
 
 local tweenSliderY=28+(BH+GAP)*3+8
@@ -611,6 +617,93 @@ listPadding.PaddingBottom=UDim.new(0,4)
 listPadding.Parent=targetListFrame
 
 targetListFrame.AutomaticCanvasSize=Enum.AutomaticSize.Y
+
+-- ★ 追加: Bypass Panel ウィンドウ
+local bypassPanel=Instance.new("Frame")
+bypassPanel.Size=UDim2.new(0,230,0,150)
+bypassPanel.Position=UDim2.new(0.5,120,0.5,-75)
+bypassPanel.BackgroundColor3=PANEL_BG
+bypassPanel.BorderSizePixel=0
+bypassPanel.Active=true
+bypassPanel.ClipsDescendants=true
+bypassPanel.Visible=false
+bypassPanel.ZIndex=30
+bypassPanel.Parent=screenGui
+
+local bypassPanelCorner=Instance.new("UICorner")
+bypassPanelCorner.CornerRadius=UDim.new(0,10)
+bypassPanelCorner.Parent=bypassPanel
+
+local bypassPanelStroke=Instance.new("UIStroke")
+bypassPanelStroke.Color=STROKE_COLOR
+bypassPanelStroke.Thickness=1.5
+bypassPanelStroke.Transparency=0.55
+bypassPanelStroke.Parent=bypassPanel
+
+local bypassTitleBar=Instance.new("Frame")
+bypassTitleBar.Size=UDim2.new(1,0,0,24)
+bypassTitleBar.BackgroundColor3=Color3.fromRGB(180,60,220)
+bypassTitleBar.BorderSizePixel=0
+bypassTitleBar.Active=true
+bypassTitleBar.ZIndex=31
+bypassTitleBar.Parent=bypassPanel
+
+local bypassTitleCorner=Instance.new("UICorner")
+bypassTitleCorner.CornerRadius=UDim.new(0,10)
+bypassTitleCorner.Parent=bypassTitleBar
+
+local bypassTitleGrad=Instance.new("UIGradient")
+bypassTitleGrad.Color=ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(220,90,255)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(140,40,180)),
+})
+bypassTitleGrad.Rotation=45
+bypassTitleGrad.Parent=bypassTitleBar
+
+local bypassTitleLabel=Instance.new("TextLabel")
+bypassTitleLabel.Size=UDim2.new(1,-36,1,0)
+bypassTitleLabel.Position=UDim2.new(0,8,0,0)
+bypassTitleLabel.BackgroundTransparency=1
+bypassTitleLabel.Text="Bypass Panel"
+bypassTitleLabel.TextColor3=Color3.new(1,1,1)
+bypassTitleLabel.TextXAlignment=Enum.TextXAlignment.Left
+bypassTitleLabel.Font=Enum.Font.GothamBold
+bypassTitleLabel.TextSize=FS
+bypassTitleLabel.Active=false
+bypassTitleLabel.ZIndex=32
+bypassTitleLabel.Parent=bypassTitleBar
+
+local bypassCloseBtn=Instance.new("TextButton")
+bypassCloseBtn.Size=UDim2.new(0,20,0,20)
+bypassCloseBtn.Position=UDim2.new(1,-24,0,2)
+bypassCloseBtn.BackgroundColor3=Color3.fromRGB(200,60,60)
+bypassCloseBtn.BorderSizePixel=0
+bypassCloseBtn.Text="X"
+bypassCloseBtn.TextColor3=Color3.new(1,1,1)
+bypassCloseBtn.Font=Enum.Font.GothamBold
+bypassCloseBtn.TextSize=11
+bypassCloseBtn.Active=true
+bypassCloseBtn.ZIndex=33
+bypassCloseBtn.Parent=bypassTitleBar
+
+local bypassCloseBtnCorner=Instance.new("UICorner")
+bypassCloseBtnCorner.CornerRadius=UDim.new(0,5)
+bypassCloseBtnCorner.Parent=bypassCloseBtn
+
+bypassCloseBtn.MouseButton1Click:Connect(function() bypassPanel.Visible=false end)
+
+local bypassCloneBtn=makeButton(bypassPanel,"Bypass Clone: OFF",6,32,218,28,BTN_OFF_COLOR)
+bypassCloneBtn.ZIndex=32
+bypassCloneBtn.TextSize=FS_SMALL
+
+local changeWithCloneBtn=makeButton(bypassPanel,"Change with Clone",6,64,218,28,BTN_OFF_COLOR)
+changeWithCloneBtn.ZIndex=32
+changeWithCloneBtn.TextSize=FS_SMALL
+
+-- ★ Invisible v2 ボタン（Insta Steal v2 の置き換え）
+local invisV2Btn=makeButton(bypassPanel,"Invisible v2: OFF",6,96,218,28,BTN_OFF_COLOR)
+invisV2Btn.ZIndex=32
+invisV2Btn.TextSize=FS_SMALL
 
 local MOVEMENT_BTN_W=130
 local MOVEMENT_BTN_H=28
@@ -824,6 +917,12 @@ M.targetListFrame=targetListFrame
 M.movementPanel=movementPanel
 M.laggerPanel=laggerPanel
 M.switchTab=switchTab
+-- ★ Bypass Panel 関連
+M.openBypassPanelBtn=openBypassPanelBtn
+M.bypassPanel=bypassPanel
+M.bypassCloneBtn=bypassCloneBtn
+M.changeWithCloneBtn=changeWithCloneBtn
+M.invisV2Btn=invisV2Btn
 M.SPEED_MIN=SPEED_MIN
 M.SPEED_MAX=SPEED_MAX
 M.WALKSPEED_MIN=WALKSPEED_MIN
@@ -838,7 +937,7 @@ M.TP_WALK_SPEED_MAX=TP_WALK_SPEED_MAX
 end -- end PART 1
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 2 : Main Features (P2) - 修正版
+-- PART 2 : Main Features (P2)
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P2] start")
@@ -870,6 +969,12 @@ local UI={
 	tweenSlider=M.tweenSlider, wsSlider=M.wsSlider, grabRadiusSlider=M.grabRadiusSlider,
 	statusLabel=M.statusLabel, targetDisplayLabel=M.targetDisplayLabel,
 	targetListFrame=M.targetListFrame, movementPanel=M.movementPanel,
+	-- ★ Bypass Panel 関連
+	openBypassPanelBtn=M.openBypassPanelBtn,
+	bypassPanel=M.bypassPanel,
+	bypassCloneBtn=M.bypassCloneBtn,
+	changeWithCloneBtn=M.changeWithCloneBtn,
+	invisV2Btn=M.invisV2Btn,
 }
 
 local CFG=M.DEFAULT_CONFIG
@@ -975,6 +1080,17 @@ local S={
 	_firePromptFn=nil,
 	_firePromptChecked=false,
 	lastValidGroundY=nil,
+	-- ★ Bypass Clone 関連
+	bypassCloneEnabled=SAVED.bypassCloneEnabled or false,
+	bypassCloneConn=nil,
+	bypassCloneLastActivate=0,
+	-- ★ Invisible v2 関連
+	invisV2Enabled=SAVED.invisV2Enabled or false,
+	invisV2GhostFolder=nil,
+	invisV2GhostParts={},
+	invisV2SavedPartProps={},
+	invisV2HeartbeatConn=nil,
+	invisV2Distance=4,
 }
 
 local CONST={
@@ -1065,6 +1181,8 @@ function F.persistConfig()
 	SAVED.currentGrabRadius=S.currentGrabRadius
 	SAVED.grabMode=S.grabMode
 	SAVED.selectedTargetUid=S.selectedTargetUid
+	SAVED.bypassCloneEnabled=S.bypassCloneEnabled
+	SAVED.invisV2Enabled=S.invisV2Enabled
 	SAVED.INSTANT_HOLD_TIME=CONST.INSTANT_HOLD_TIME
 	SAVED.AUTO_RETURN_DELAY=CONST.AUTO_RETURN_DELAY
 	F.saveConfig(SAVED)
@@ -1308,7 +1426,7 @@ function F.setupDrag(frame,handle,getTargetFrame)
 	end)
 end
 
--- ===== Optimizer (Lv2 で動けなくなる問題を修正) =====
+-- ===== Optimizer =====
 local WHITE=Color3.new(1,1,1)
 function F.optSet(f,inst,prop,val)
 	pcall(function()
@@ -1327,11 +1445,19 @@ function F.optPark(f,inst)
 	end)
 end
 function F.isGhostInstance(inst):boolean
-	if not S.invisibleGhostFolder then return false end
-	local ok,res=pcall(function()
-		return inst==S.invisibleGhostFolder or inst:IsDescendantOf(S.invisibleGhostFolder)
-	end)
-	return ok and res
+	if S.invisibleGhostFolder then
+		local ok,res=pcall(function()
+			return inst==S.invisibleGhostFolder or inst:IsDescendantOf(S.invisibleGhostFolder)
+		end)
+		if ok and res then return true end
+	end
+	if S.invisV2GhostFolder then
+		local ok,res=pcall(function()
+			return inst==S.invisV2GhostFolder or inst:IsDescendantOf(S.invisV2GhostFolder)
+		end)
+		if ok and res then return true end
+	end
+	return false
 end
 function F.optIsPlayerCharacter(inst):boolean
 	if F.isGhostInstance(inst) then return true end
@@ -1408,7 +1534,6 @@ function F.optActivateFeature(f)
 					if not S.optActive[f] or S.optGen[f]~=g then return end
 					if F.isGhostInstance(inst) then
 					elseif F.optIsPlayerCharacter(inst) then
-						-- ★ プレイヤーキャラは一切触らない(動けなくなる原因)
 					else pcall(handler,inst) end
 					n+=1
 					if n%400==0 then task.wait() end
@@ -1440,7 +1565,6 @@ function F.optDeactivateFeature(f)
 	end
 end
 function F.applyOptimizerLevel(level)
-	-- ★ Lv2 は animation / everything を無効化してキャラが動けるように
 	local want={
 		texture   = level >= 1,
 		animation = false,
@@ -1735,6 +1859,7 @@ function F.makeRayParams():RaycastParams
 	params.FilterType=Enum.RaycastFilterType.Exclude
 	local list={}
 	if S.invisibleGhostFolder then table.insert(list,S.invisibleGhostFolder) end
+	if S.invisV2GhostFolder then table.insert(list,S.invisV2GhostFolder) end
 	for _,plr in ipairs(Players:GetPlayers()) do
 		if plr.Character then table.insert(list,plr.Character) end
 	end
@@ -1853,7 +1978,7 @@ function F.setInfiniteJump(enabled)
 	end
 end
 
--- ===== Invisible (うつ伏せ修正版) =====
+-- ===== Invisible (地下) =====
 function F.destroyGhost()
 	if S.invisibleGhostFolder then
 		pcall(function() S.invisibleGhostFolder:Destroy() end)
@@ -2207,7 +2332,6 @@ end
 
 function F.checkInvisibleAutoDisable()
 	if not S.invisibleEnabled then return end
-	-- ★ Auto Invis on Steal が有効な時だけ自動解除する（手動 Invisible では解除しない）
 	if not S.autoInvisOnStealEnabled then return end
 	if S.isTeleporting then return end
 	if S.bypassInProgress then return end
@@ -2286,7 +2410,6 @@ function F.startInvisibleLoop()
 			end
 		end
 
-		-- ★ うつ伏せ姿勢: +90° (腹ばい)
 		local realPos = S.invisibleVirtualPos - Vector3.new(0, S.invisibleDepth, 0)
 		root.CFrame = CFrame.new(realPos) * CFrame.Angles(math.rad(90), S.invisibleFaceYaw or 0, 0)
 		root.AssemblyLinearVelocity = Vector3.zero
@@ -2389,6 +2512,160 @@ function F.setInvisible(enabled)
 		S._wasSurfaceForTool=false
 		S.lastValidGroundY=nil
 		F.setStatus("Invisible OFF",Color3.fromRGB(180,180,190))
+	end
+end
+
+-- ===== Invisible v2 (右にゴースト配置、本体は透明で自由に動ける) =====
+function F.destroyInvisV2Ghost()
+	if S.invisV2GhostFolder then
+		pcall(function() S.invisV2GhostFolder:Destroy() end)
+		S.invisV2GhostFolder=nil
+	end
+	S.invisV2GhostParts={}
+end
+
+function F.hideRealCharacterForV2(char)
+	S.invisV2SavedPartProps={}
+	for _,desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			S.invisV2SavedPartProps[desc]={
+				transparency=desc.Transparency,
+				ltm=desc.LocalTransparencyModifier,
+			}
+			desc.Transparency=1
+			desc.LocalTransparencyModifier=0
+		elseif desc:IsA("Decal") or desc:IsA("Texture") then
+			S.invisV2SavedPartProps[desc]={transparency=desc.Transparency}
+			desc.Transparency=1
+		end
+	end
+end
+
+function F.restoreRealCharacterForV2()
+	for inst,props in pairs(S.invisV2SavedPartProps) do
+		pcall(function()
+			if inst and inst.Parent then
+				if inst:IsA("BasePart") then
+					inst.Transparency=props.transparency or 0
+					inst.LocalTransparencyModifier=props.ltm or 0
+				elseif inst:IsA("Decal") or inst:IsA("Texture") then
+					inst.Transparency=props.transparency or 0
+				end
+			end
+		end)
+	end
+	S.invisV2SavedPartProps={}
+end
+
+function F.createInvisV2Ghost()
+	F.destroyInvisV2Ghost()
+	local char=player.Character
+	if not char then return end
+	local root=char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	local folder=Instance.new("Folder")
+	folder.Name="MroxInvisV2Ghost_"..player.Name
+	folder.Parent=workspace
+	S.invisV2GhostFolder=folder
+	S.invisV2GhostParts={}
+
+	local rightOffset=root.CFrame.RightVector * S.invisV2Distance
+
+	local seen={}
+	local function cloneOne(realPart)
+		if seen[realPart] then return end
+		if not realPart:IsA("BasePart") then return end
+		seen[realPart]=true
+		local ghost=realPart:Clone()
+		ghost.Name="V2_"..realPart.Name
+		ghost.Anchored=true
+		ghost.CanCollide=false
+		ghost.CanTouch=false
+		ghost.CanQuery=false
+		ghost.Massless=true
+		ghost.LocalTransparencyModifier=0
+		ghost.Transparency=realPart.Transparency
+		-- スクリプト/ジョイント/エフェクトを除去
+		for _,d in ipairs(ghost:GetDescendants()) do
+			if d:IsA("BaseScript") or d:IsA("LocalScript") or d:IsA("ModuleScript")
+			   or d:IsA("JointInstance") or d:IsA("Constraint")
+			   or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
+				d:Destroy()
+			end
+		end
+		ghost.CFrame=realPart.CFrame + rightOffset
+		ghost.Parent=folder
+		S.invisV2GhostParts[realPart]=ghost
+	end
+
+	for _,desc in ipairs(char:GetDescendants()) do
+		if desc:IsA("BasePart") then
+			local parent=desc.Parent
+			if not (parent and parent:IsA("BasePart")) then cloneOne(desc) end
+		end
+	end
+	if next(S.invisV2GhostParts)==nil then
+		for _,desc in ipairs(char:GetDescendants()) do
+			if desc:IsA("BasePart") then cloneOne(desc) end
+		end
+	end
+end
+
+function F.updateInvisV2Ghost()
+	if not S.invisV2Enabled then return end
+	local char=player.Character
+	if not char then return end
+	local root=char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	local rightOffset=root.CFrame.RightVector * S.invisV2Distance
+
+	for realPart,ghostPart in pairs(S.invisV2GhostParts) do
+		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
+			pcall(function()
+				ghostPart.CFrame=realPart.CFrame + rightOffset
+			end)
+		end
+	end
+end
+
+function F.updateInvisV2Button()
+	if not UI.invisV2Btn then return end
+	UI.invisV2Btn.Text="Invisible v2: "..(S.invisV2Enabled and "ON" or "OFF")
+	UI.invisV2Btn.BackgroundColor3=S.invisV2Enabled and BTN_ON or BTN_OFF
+end
+
+function F.setInvisibleV2(enabled)
+	S.invisV2Enabled=enabled
+	F.updateInvisV2Button()
+	F.persistConfig()
+
+	if S.invisV2HeartbeatConn then
+		S.invisV2HeartbeatConn:Disconnect()
+		S.invisV2HeartbeatConn=nil
+	end
+
+	if enabled then
+		local char=player.Character
+		if not char then
+			F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100))
+			S.invisV2Enabled=false
+			F.updateInvisV2Button()
+			F.persistConfig()
+			return
+		end
+		F.createInvisV2Ghost()
+		F.hideRealCharacterForV2(char)
+		S.invisV2HeartbeatConn=RunService.Heartbeat:Connect(function()
+			if not S.invisV2Enabled then return end
+			F.updateInvisV2Ghost()
+		end)
+		F.setStatus("Invisible v2 ON (右にゴースト・本体透明)", Color3.fromRGB(255,100,180))
+	else
+		F.restoreRealCharacterForV2()
+		F.destroyInvisV2Ghost()
+		F.setStatus("Invisible v2 OFF", Color3.fromRGB(180,180,190))
 	end
 end
 
@@ -3090,7 +3367,6 @@ function F.autoStealAllLoop()
 				})
 
 				if prompt then
-					-- ★ Auto Invis: 盗むプロンプトが見つかってから発動（近づくだけでは発動しない）
 					F.maybeAutoInvisForSteal()
 
 					local successReturnPos = nil
@@ -3142,7 +3418,7 @@ function F.setAutoStealAll(enabled)
 	end
 end
 
--- ===== Auto Grab (盗む前に Auto Invis 発動) =====
+-- ===== Auto Grab =====
 function F.autoGrabClearState()
 	S.autoGrabStealActive=false
 	S.autoGrabCurrentPrompt=nil
@@ -3189,7 +3465,6 @@ function F.runAutoGrab()
 
 		task.spawn(function()
 			local ok, err = pcall(function()
-				-- ★ 盗む前に Auto Invis 発動
 				if S.autoInvisOnStealEnabled and not S.invisibleEnabled then
 					F.setInvisible(true)
 					local waitStart = os.clock()
@@ -3272,11 +3547,182 @@ function F.setBypassMode(enabled)
 	S.bypassModeEnabled=enabled
 	F.refreshToggles()
 	F.persistConfig()
+	F.updateStealPageLayout()
+	if not enabled and UI.bypassPanel then
+		UI.bypassPanel.Visible=false
+	end
 	if enabled then
 		F.setStatus("Bypass Mode ON (TP+Spin/Walk)",Color3.fromRGB(255,100,180))
 	else
 		F.setStatus("Bypass Mode OFF",Color3.fromRGB(180,180,190))
 	end
+end
+
+-- ===== Bypass Panel Layout =====
+function F.updateStealPageLayout()
+	local y = 28 + BH + GAP
+	if S.bypassModeEnabled and UI.openBypassPanelBtn then
+		UI.openBypassPanelBtn.Visible = true
+		UI.openBypassPanelBtn.Position = UDim2.new(0, 0, 0, y)
+		y = y + BH + GAP
+	elseif UI.openBypassPanelBtn then
+		UI.openBypassPanelBtn.Visible = false
+	end
+	if UI.autoInvisOnStealBtn then
+		UI.autoInvisOnStealBtn.Position = UDim2.new(0, 0, 0, y)
+		y = y + BH + GAP
+	end
+	local ts = UI.tweenSlider
+	if ts then
+		local sliderY = y + 8
+		ts.title.Position = UDim2.new(0, 0, 0, sliderY)
+		ts.valLabel.Position = UDim2.new(1, -50, 0, sliderY)
+		ts.bar.Position = UDim2.new(0, 0, 0, sliderY + 17)
+	end
+end
+
+-- ===== Bypass Clone =====
+function F.updateBypassCloneButton()
+	if not UI.bypassCloneBtn then return end
+	UI.bypassCloneBtn.Text = "Bypass Clone: " .. (S.bypassCloneEnabled and "ON" or "OFF")
+	UI.bypassCloneBtn.BackgroundColor3 = S.bypassCloneEnabled and BTN_ON or BTN_OFF
+end
+
+function F.findQuantumClonerTool()
+	local function searchContainer(container)
+		if not container then return nil end
+		for _, child in ipairs(container:GetChildren()) do
+			if child:IsA("Tool") then
+				local name = child.Name:lower()
+				if name:find("quantum") or name:find("cloner") then
+					return child
+				end
+			end
+		end
+		return nil
+	end
+	local char = player.Character
+	local tool = searchContainer(char)
+	if tool then return tool end
+	local bp = player:FindFirstChild("Backpack")
+	return searchContainer(bp)
+end
+
+function F.findMyClones()
+	local clones = {}
+	for _, obj in ipairs(workspace:GetChildren()) do
+		if obj:IsA("Model") then
+			local isPlayerChar = Players:GetPlayerFromCharacter(obj) ~= nil
+			if not isPlayerChar then
+				local hum = obj:FindFirstChildOfClass("Humanoid")
+				local root = obj:FindFirstChild("HumanoidRootPart")
+				if hum and root then
+					local nameLower = obj.Name:lower()
+					local priority = (nameLower:find("clone") or nameLower:find("dummy")) and 1 or 2
+					table.insert(clones, {model=obj, priority=priority})
+				end
+			end
+		end
+	end
+	table.sort(clones, function(a,b) return a.priority < b.priority end)
+	local result = {}
+	for _, c in ipairs(clones) do table.insert(result, c.model) end
+	return result
+end
+
+function F.tryActivateClonerTool(tool)
+	if not tool then return false end
+	if tool.Parent ~= player.Character then
+		pcall(function()
+			if player.Character then
+				tool.Parent = player.Character
+			end
+		end)
+		task.wait(0.05)
+	end
+	local ok1 = pcall(function() tool:Activate() end)
+	if ok1 then return true end
+	for _, desc in ipairs(tool:GetDescendants()) do
+		if desc:IsA("RemoteEvent") then
+			local ok2 = pcall(function() desc:FireServer() end)
+			if ok2 then return true end
+		elseif desc:IsA("RemoteFunction") then
+			local ok3 = pcall(function() desc:InvokeServer() end)
+			if ok3 then return true end
+		end
+	end
+	return false
+end
+
+function F.setBypassClone(enabled)
+	S.bypassCloneEnabled = enabled
+	F.updateBypassCloneButton()
+	F.persistConfig()
+	if S.bypassCloneConn then
+		S.bypassCloneConn:Disconnect()
+		S.bypassCloneConn = nil
+	end
+	if enabled then
+		S.bypassCloneLastActivate = 0
+		S.bypassCloneConn = RunService.Heartbeat:Connect(function()
+			if not S.bypassCloneEnabled then return end
+			local now = os.clock()
+			if now - S.bypassCloneLastActivate < 1.5 then return end
+			local clones = F.findMyClones()
+			if #clones > 0 then return end
+			local tool = F.findQuantumClonerTool()
+			if not tool then return end
+			S.bypassCloneLastActivate = now
+			F.tryActivateClonerTool(tool)
+		end)
+		F.setStatus("Bypass Clone ON", Color3.fromRGB(255,100,180))
+	else
+		F.setStatus("Bypass Clone OFF", Color3.fromRGB(180,180,190))
+	end
+end
+
+function F.changeWithClone()
+	local clones = F.findMyClones()
+	if #clones == 0 then
+		F.setStatus("クローンが見つかりません", Color3.fromRGB(255,200,100))
+		return
+	end
+	local char = player.Character
+	if not char then return end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local humanoid = char:FindFirstChildOfClass("Humanoid")
+	local myPos = S.invisibleEnabled and S.invisibleVirtualPos or root.Position
+	local closestClone, closestDist = nil, math.huge
+	for _, clone in ipairs(clones) do
+		local cloneRoot = clone:FindFirstChild("HumanoidRootPart")
+		if cloneRoot then
+			local d = (cloneRoot.Position - myPos).Magnitude
+			if d < closestDist then closestDist = d; closestClone = clone end
+		end
+	end
+	if not closestClone then
+		F.setStatus("クローン位置取得失敗", Color3.fromRGB(255,200,100))
+		return
+	end
+	local cloneRoot = closestClone:FindFirstChild("HumanoidRootPart")
+	local targetPos = F.resolveTargetPosition(cloneRoot.Position)
+	F.setStatus("クローン位置にTP中...", Color3.fromRGB(255,100,180))
+	if S.invisibleEnabled then
+		S.invisibleVirtualPos = targetPos
+		S.invisibleVirtualVelY = 0
+	else
+		if humanoid then F.disableDangerStates(humanoid) end
+		local lookDir = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+		if lookDir.Magnitude < 0.001 then lookDir = Vector3.new(0,0,-1) end
+		lookDir = lookDir.Unit
+		root.CFrame = CFrame.new(targetPos, targetPos + lookDir)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		F.gradualSnapToGround(char, root, targetPos.Y)
+		if humanoid then F.restoreStates(humanoid) end
+	end
+	F.setStatus("クローン位置にTP完了", Color3.fromRGB(100,220,120))
 end
 
 function F.refreshTargetList()
@@ -3418,7 +3864,6 @@ function F.doInstantTeleport(char,root,targetPos)
 		S.invisibleVirtualPos=targetPos
 		S.invisibleVirtualVelY=0
 		S.invisibleFaceYaw=math.atan2(-lookDir.X, -lookDir.Z)
-		-- ★ うつ伏せ: +90°
 		local realPos = targetPos - Vector3.new(0, S.invisibleDepth, 0)
 		root.CFrame = CFrame.new(realPos) * CFrame.Angles(math.rad(90), S.invisibleFaceYaw, 0)
 		root.AssemblyLinearVelocity=Vector3.zero
@@ -3473,7 +3918,6 @@ function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 			local curPos=startPos:Lerp(targetPos,eased)
 			S.invisibleVirtualPos=curPos
 			S.invisibleVirtualVelY=0
-			-- ★ うつ伏せ: +90°
 			local realPos = curPos - Vector3.new(0, S.invisibleDepth, 0)
 			root.CFrame = CFrame.new(realPos) * CFrame.Angles(math.rad(90), S.invisibleFaceYaw, 0)
 			root.AssemblyLinearVelocity=Vector3.zero
@@ -3599,7 +4043,6 @@ function F.instantSteal()
 	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
 	F.setStatus("Insta Steal: 盗み実行中...",Color3.fromRGB(0,180,255))
 
-	-- ★ 盗む前に Auto Invis
 	if S.autoInvisOnStealEnabled and not S.invisibleEnabled then
 		F.setInvisible(true)
 		local waitStart = os.clock()
@@ -3792,6 +4235,8 @@ F.updateGrabModeButtons()
 F.updateTweenSliderUI(S.currentSpeed)
 F.updateWsSliderUI(S.currentWalkSpeed)
 F.updateGrabRadiusUI(S.currentGrabRadius)
+F.updateBypassCloneButton()
+F.updateInvisV2Button()
 F.startWalkSpeedLoop()
 F.applyWalkSpeedNow()
 F.setupToolHook()
@@ -3802,6 +4247,7 @@ F.setupDrag(UI.minimizedFrame,UI.minimizedFrame,function() return UI.minimizedFr
 F.setupDrag(UI.minimizedFrame,UI.mroxBtn,function() return UI.minimizedFrame end)
 F.setupDrag(UI.titleBar,UI.titleBar,function() return UI.mainFrame end)
 F.setupDrag(UI.grabWindow,UI.grabTitleBar,function() return UI.grabWindow end)
+F.setupDrag(UI.bypassPanel,M.titleBar,function() return UI.bypassPanel end)
 
 if UI.mroxBtn then
 	UI.mroxBtn.MouseButton1Click:Connect(function()
@@ -3918,6 +4364,29 @@ if UI.openGrabWindowBtn then
 		end)
 	end)
 end
+-- ★ Bypass Panel 関連の接続
+if UI.openBypassPanelBtn then
+	UI.openBypassPanelBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			UI.bypassPanel.Visible = not UI.bypassPanel.Visible
+		end)
+	end)
+end
+if UI.bypassCloneBtn then
+	UI.bypassCloneBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.setBypassClone(not S.bypassCloneEnabled) end)
+	end)
+end
+if UI.changeWithCloneBtn then
+	UI.changeWithCloneBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.changeWithClone() end)
+	end)
+end
+if UI.invisV2Btn then
+	UI.invisV2Btn.MouseButton1Click:Connect(function()
+		pcall(function() F.setInvisibleV2(not S.invisV2Enabled) end)
+	end)
+end
 if UI.resetConfigBtn then
 	UI.resetConfigBtn.MouseButton1Click:Connect(function()
 		pcall(function()
@@ -3948,6 +4417,8 @@ if UI.resetConfigBtn then
 			S.currentGrabRadius=CFG.currentGrabRadius
 			S.grabMode=CFG.grabMode
 			S.selectedTargetUid=nil
+			S.bypassCloneEnabled=false
+			S.invisV2Enabled=false
 			CONST.INSTANT_HOLD_TIME=CFG.INSTANT_HOLD_TIME
 			CONST.AUTO_RETURN_DELAY=CFG.AUTO_RETURN_DELAY
 			SAVED.INSTANT_HOLD_TIME=CFG.INSTANT_HOLD_TIME
@@ -3958,15 +4429,20 @@ if UI.resetConfigBtn then
 			F.updateWsSliderUI(S.currentWalkSpeed)
 			F.updateGrabRadiusUI(S.currentGrabRadius)
 			F.updateGrabModeButtons()
+			F.updateBypassCloneButton()
+			F.updateInvisV2Button()
+			if UI.bypassPanel then UI.bypassPanel.Visible=false end
 			if UI.targetDisplayLabel then
 				UI.targetDisplayLabel.Text="Target: (未選択)"
 				UI.targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
 			end
-			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn","antiRagdollConn"}) do
+			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn","antiRagdollConn","bypassCloneConn","invisV2HeartbeatConn"}) do
 				if S[connName] then S[connName]:Disconnect(); S[connName]=nil end
 			end
 			F.unloadInvisibleAnimations()
 			F.destroyGhost()
+			F.restoreRealCharacterForV2()
+			F.destroyInvisV2Ghost()
 			if player.Character then
 				F.setCharacterSurfaceVisible(player.Character, true)
 				F.restoreRealCharacter(player.Character)
@@ -4108,6 +4584,7 @@ end
 pcall(function()
 	player.CharacterAdded:Connect(function(char)
 		local wasInvisible=S.invisibleEnabled
+		local wasInvisV2=S.invisV2Enabled
 		F.cancelActive()
 		S.lastTeleportTime=0
 		if not S.didInitialRespawn then
@@ -4134,6 +4611,10 @@ pcall(function()
 		F.unloadInvisibleAnimations()
 		F.destroyGhost()
 		S.invisibleSavedPartProps={}
+		-- ★ V2のゴーストクリーンアップと復元
+		if S.invisV2HeartbeatConn then S.invisV2HeartbeatConn:Disconnect(); S.invisV2HeartbeatConn=nil end
+		F.restoreRealCharacterForV2()
+		F.destroyInvisV2Ghost()
 		if S.unwalkEnabled then
 			task.wait(0.1)
 			F.applyUnWalkNow()
@@ -4154,6 +4635,16 @@ pcall(function()
 				end
 			end)
 		end
+		-- ★ V2の再起動
+		if wasInvisV2 then
+			task.spawn(function()
+				task.wait(0.5)
+				if S.invisV2Enabled and player.Character then
+					F.setInvisibleV2(false)
+					F.setInvisibleV2(true)
+				end
+			end)
+		end
 		if S.didInitialRespawn then
 			F.saveRespawnTPPosition(char)
 		end
@@ -4161,7 +4652,7 @@ pcall(function()
 end)
 
 pcall(function()
-	-- ★ 起動時復元 (全機能対応)
+	-- ★ 起動時復元
 	if S.noclipEnabled then task.spawn(function() task.wait(1); F.setNoclip(true) end) end
 	if S.infiniteJumpEnabled then task.spawn(function() task.wait(1); F.setInfiniteJump(true) end) end
 	if S.invisibleEnabled then task.spawn(function() task.wait(1); F.setInvisible(true) end) end
@@ -4172,7 +4663,6 @@ pcall(function()
 		task.spawn(function() task.wait(1); F.setOptimizerLevel(S.optimizerLevel) end)
 	end
 
-	-- ★ スライダー/モード値も復元
 	S.currentSpeed = SAVED.currentSpeed or 200
 	S.currentWalkSpeed = SAVED.currentWalkSpeed or 30
 	S.currentGrabRadius = SAVED.currentGrabRadius or 20
@@ -4182,13 +4672,25 @@ pcall(function()
 	S.autoReturnEnabled = SAVED.autoReturnEnabled or false
 	S.bypassModeEnabled = SAVED.bypassModeEnabled or false
 	S.autoInvisOnStealEnabled = SAVED.autoInvisOnStealEnabled or false
+	S.bypassCloneEnabled = SAVED.bypassCloneEnabled or false
+	S.invisV2Enabled = SAVED.invisV2Enabled or false
 
 	F.updateModeButtons(); F.refreshToggles()
 	F.updateTweenSliderUI(S.currentSpeed)
 	F.updateWsSliderUI(S.currentWalkSpeed)
 	F.updateGrabRadiusUI(S.currentGrabRadius)
 	F.updateGrabModeButtons()
+	F.updateBypassCloneButton()
+	F.updateInvisV2Button()
 	F.applyWalkSpeedNow()
+	F.updateStealPageLayout()
+
+	if S.bypassCloneEnabled and S.bypassModeEnabled then
+		task.spawn(function() task.wait(1); F.setBypassClone(true) end)
+	end
+	if S.invisV2Enabled then
+		task.spawn(function() task.wait(1); F.setInvisibleV2(true) end)
+	end
 end)
 
 task.spawn(function()
@@ -4206,7 +4708,7 @@ print("[Mrox P2] all done")
 end -- end PART 2
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 3 : Lagger + Semi TP Walk (変更なし)
+-- PART 3 : Lagger + Semi TP Walk
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P3] start")
