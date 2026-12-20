@@ -1,5 +1,5 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v1.8
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v1.9
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
 --  ※ ServerScript 不要
 -- ============================================================
@@ -164,7 +164,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v1.8 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v1.9 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.GothamBlack
@@ -1022,7 +1022,7 @@ local S={
 	lastValidGroundY=nil,
 	invisV2Enabled=SAVED.invisV2Enabled or false,
 	invisV2Distance=10,
-	invisV2Height=200,
+	invisV2Height=120,
 	invisV2GroundPos=nil,
 	invisV2VelY=0,
 	invisV2FaceYaw=0,
@@ -1034,6 +1034,10 @@ local S={
 	invisV2JumpConn=nil,
 	invisV2DescConn=nil,
 	invisV2SavedMaxHealth=nil,
+	invisV2Suspend=false,
+	invisV2SuspendPos=nil,
+	invisV2AutoDisabled=false,
+	invisV2LastCheck=0,
 }
 
 local CONST={
@@ -1076,7 +1080,7 @@ local CONST={
 	ANTI_RAGDOLL_RESTORE_DIST=10,
 	TWEEN_ARC_ALTITUDE=250,
 	AUTO_GRAB_STEAL_TIMEOUT=1.5,
-	INVISIBLE_V2_HEIGHT=200,
+	INVISIBLE_V2_HEIGHT=120,
 	INVISIBLE_V2_EYE_LEVEL=1.5,
 }
 
@@ -1795,6 +1799,7 @@ end
 function F.maybeAutoInvisForSteal()
 	if not S.autoInvisOnStealEnabled then return end
 	if S.invisibleEnabled then return end
+	if S.invisV2Enabled then return end
 	local char = player.Character
 	if not char then return end
 	local root = char:FindFirstChild("HumanoidRootPart")
@@ -2291,22 +2296,43 @@ function F.updateInvisibleMovement(humanoid, dt)
 	return isMoving
 end
 
+-- ★ V1 用 自動解除 (盗み中 or autoInvisOnSteal 時に基地接近で発動)
 function F.checkInvisibleAutoDisable()
 	if not S.invisibleEnabled then return end
-	if not S.autoInvisOnStealEnabled then return end
 	if S.isTeleporting then return end
 	if S.bypassInProgress then return end
 	if S.invisibleSuspend then return end
-	if S.autoGrabStealActive then return end
-	if S.autoStealAllActive then return end
 	if not S.invisibleVirtualPos then return end
 	if not S.respawnTPPosition then return end
+
+	local isStealing = S.autoGrabStealActive or S.autoStealAllActive
+	if not isStealing and not S.autoInvisOnStealEnabled then return end
 
 	local dist = (S.invisibleVirtualPos - S.respawnTPPosition).Magnitude
 	if dist < CONST.INVISIBLE_AUTO_DISABLE_DIST then
 		S.invisibleAutoDisabled = true
 		F.setInvisible(false)
 		F.setStatus("基地接近 → Invisible自動解除", Color3.fromRGB(255, 200, 100))
+	end
+end
+
+-- ★ V2 用 自動解除
+function F.checkInvisV2AutoDisable()
+	if not S.invisV2Enabled then return end
+	if S.isTeleporting then return end
+	if S.bypassInProgress then return end
+	if S.invisV2Suspend then return end
+	if not S.invisV2GroundPos then return end
+	if not S.respawnTPPosition then return end
+
+	local isStealing = S.autoGrabStealActive or S.autoStealAllActive
+	if not isStealing and not S.autoInvisOnStealEnabled then return end
+
+	local dist = (S.invisV2GroundPos - S.respawnTPPosition).Magnitude
+	if dist < CONST.INVISIBLE_AUTO_DISABLE_DIST then
+		S.invisV2AutoDisabled = true
+		F.setInvisibleV2(false)
+		F.setStatus("基地接近 → Invisible V2自動解除", Color3.fromRGB(255, 200, 100))
 	end
 end
 
@@ -2479,7 +2505,7 @@ function F.setInvisible(enabled)
 	end
 end
 
--- ===== Invisible V2 (上空Y+200 + ゴースト地上 + 地上視点) =====
+-- ===== Invisible V2 (上空Y+120 + ゴースト地上 + 地上視点) =====
 function F.destroyInvisV2Ghost()
 	if S.invisV2GhostFolder then
 		pcall(function() S.invisV2GhostFolder:Destroy() end)
@@ -2691,12 +2717,20 @@ function F.startInvisV2Loop()
 		local root=char:FindFirstChild("HumanoidRootPart")
 		if not humanoid or not root then return end
 
+		if S.invisV2Suspend then return end
 		if S.isTeleporting then return end
 		if S.bypassInProgress then return end
 
 		if not S.invisV2GroundPos then
 			S.invisV2GroundPos=root.Position
 			S.invisV2VelY=0
+		end
+
+		local now = os.clock()
+		if now - (S.invisV2LastCheck or 0) > 0.1 then
+			S.invisV2LastCheck = now
+			F.checkInvisV2AutoDisable()
+			if not S.invisV2Enabled then return end
 		end
 
 		local isMoving = F.updateInvisV2Movement(humanoid, dt)
@@ -2729,6 +2763,12 @@ function F.setInvisibleV2(enabled)
 		F.setInvisible(false)
 	end
 	S.invisV2Enabled=enabled
+	if enabled then
+		S.invisV2AutoDisabled = false
+		S.invisV2LastCheck = 0
+		S.invisV2Suspend = false
+		S.invisV2SuspendPos = nil
+	end
 	F.refreshToggles()
 	F.persistConfig()
 
@@ -2774,6 +2814,7 @@ function F.setInvisibleV2(enabled)
 
 		S.invisV2JumpConn=UserInputService.JumpRequest:Connect(function()
 			if not S.invisV2Enabled then return end
+			if S.invisV2Suspend then return end
 			if (S.invisV2VelY or 0)==0 then
 				S.invisV2VelY=CONST.JUMP_VELOCITY
 			end
@@ -2804,6 +2845,8 @@ function F.setInvisibleV2(enabled)
 		F.destroyInvisV2Ghost()
 		S.invisV2GroundPos=nil
 		S.invisV2VelY=0
+		S.invisV2Suspend=false
+		S.invisV2SuspendPos=nil
 		F.setStatus("Invisible V2 OFF", Color3.fromRGB(180,180,190))
 	end
 end
@@ -3015,9 +3058,48 @@ function F.triggerPrompt(prompt)
 	end)
 end
 
+-- ★ V2 分岐を追加
 function F.triggerPromptAtPosition(prompt, surfacePos)
 	if not prompt or not prompt.Parent then return end
 	if not prompt:IsDescendantOf(workspace) then return end
+
+	-- ★ V2 処理：本体を一時的に地表へ降ろしてプロンプト発火
+	if S.invisV2Enabled then
+		local char=player.Character
+		if not char then F.triggerPrompt(prompt); return end
+		local root=char:FindFirstChild("HumanoidRootPart")
+		local humanoid=char:FindFirstChildOfClass("Humanoid")
+		if not root then F.triggerPrompt(prompt); return end
+
+		local resolvedSurface = surfacePos and F.resolveTargetPosition(surfacePos) or S.invisV2GroundPos
+		if not resolvedSurface then F.triggerPrompt(prompt); return end
+
+		S.invisV2Suspend = true
+		S.invisV2SuspendPos = resolvedSurface
+
+		root.CFrame = CFrame.new(resolvedSurface)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		if humanoid then humanoid.CameraOffset = Vector3.zero end
+
+		RunService.Heartbeat:Wait()
+		task.wait(CONST.SURFACE_REPLICATION_WAIT)
+
+		if humanoid and humanoid.Health<=0 then
+			S.invisV2Suspend = false
+			S.invisV2SuspendPos = nil
+			return
+		end
+
+		F.triggerPrompt(prompt)
+
+		task.wait(CONST.SURFACE_TRIGGER_HOLD)
+
+		S.invisV2Suspend = false
+		S.invisV2SuspendPos = nil
+		return
+	end
+
 	if not S.invisibleEnabled then
 		F.triggerPrompt(prompt)
 		return
@@ -3218,6 +3300,7 @@ function F.walkBackHold(root, originPos, holdTime)
 	root.AssemblyAngularVelocity = Vector3.zero
 end
 
+-- ★ V2 分岐を追加
 function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 	if not prompt or not prompt.Parent then return false end
 	if not promptPos then return false end
@@ -3227,6 +3310,7 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 	local stealSuccess = false
 
 	local ok, err = pcall(function()
+		-- V1 path
 		if S.invisibleEnabled then
 			local part = F.getPromptPart(prompt)
 			local beforeEnabled = prompt.Enabled
@@ -3249,6 +3333,25 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 			return
 		end
 
+		-- ★ V2 path
+		if S.invisV2Enabled then
+			local part = F.getPromptPart(prompt)
+			local beforeEnabled = prompt.Enabled
+			local beforePos = part and part.Position
+			F.triggerPromptAtPosition(prompt, promptPos)
+			local detStart = os.clock()
+			while os.clock() - detStart < CONST.DETECTION_TIMEOUT do
+				if S.autoStealAllCancelled then break end
+				if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
+					stealSuccess = true
+					break
+				end
+				RunService.Heartbeat:Wait()
+			end
+			return
+		end
+
+		-- Normal path (no invis)
 		local char=player.Character
 		if not char then return end
 		local root=char:FindFirstChild("HumanoidRootPart")
@@ -3607,7 +3710,7 @@ function F.runAutoGrab()
 
 		task.spawn(function()
 			local ok, err = pcall(function()
-				if S.autoInvisOnStealEnabled and not S.invisibleEnabled then
+				if S.autoInvisOnStealEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
 					F.setInvisible(true)
 					local waitStart = os.clock()
 					while os.clock() - waitStart < 0.6 do
@@ -4076,7 +4179,7 @@ function F.instantSteal()
 	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
 	F.setStatus("Insta Steal: 盗み実行中...",Color3.fromRGB(0,180,255))
 
-	if S.autoInvisOnStealEnabled and not S.invisibleEnabled then
+	if S.autoInvisOnStealEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
 		F.setInvisible(true)
 		local waitStart = os.clock()
 		while os.clock() - waitStart < 0.6 do
@@ -4384,7 +4487,6 @@ if UI.infiniteJumpBtn then
 		end)
 	end)
 end
--- Invisible: 3-state cycle (OFF → V1 → V2 → OFF)
 if UI.invisibleBtn then
 	UI.invisibleBtn.MouseButton1Click:Connect(function()
 		pcall(function()
@@ -4499,6 +4601,8 @@ if UI.resetConfigBtn then
 			S.invisibleSurfacePos=nil
 			S.surfaceForTool=false
 			S._wasSurfaceForTool=false
+			S.invisV2Suspend=false
+			S.invisV2SuspendPos=nil
 			F.setStatus("Config Reset",Color3.fromRGB(255,150,150))
 		end)
 	end)
@@ -4655,6 +4759,10 @@ pcall(function()
 		F.destroyInvisV2Ghost()
 		S.invisV2GroundPos=nil
 		S.invisV2VelY=0
+		S.invisV2Suspend=false
+		S.invisV2SuspendPos=nil
+		S.invisV2AutoDisabled=false
+		S.invisV2LastCheck=0
 		if S.unwalkEnabled then
 			task.wait(0.1)
 			F.applyUnWalkNow()
@@ -4738,7 +4846,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v1.8 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v1.9 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
