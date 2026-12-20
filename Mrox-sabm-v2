@@ -1,5 +1,7 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v1.6
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v1.7
+--  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
+--  ※ 別途 ServerScriptService に Invisible v2 用 ServerScript が必要
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
 
@@ -162,7 +164,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v1.6 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v1.7 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.GothamBlack
@@ -472,7 +474,6 @@ autoInvisOnStealBtn.ZIndex=5
 local tweenSliderY=28+(BH+GAP)*3+8
 local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(SAVED_CONFIG.currentSpeed or 200),SAVED_CONFIG.currentSpeed or 200)
 
--- Toggles tab
 local togglePage=tabPages["Toggles"]
 local TOGGLE_TOP=2
 local TOGGLE_STEP=BH+GAP
@@ -494,7 +495,6 @@ local bottomButtonsY=grabRadiusSliderY+SLIDER_BLOCK_H+8
 local openGrabWindowBtn=makeButton(togglePage,"Open Grab Window",0,bottomButtonsY,BW,BH,BTN_OFF_COLOR,true)
 local resetConfigBtn=makeButton(togglePage,"Reset Config",0,bottomButtonsY+BH+GAP,BW,BH,BTN_OFF_COLOR,true)
 
--- Perf tab
 local perfPage=tabPages["Perf"]
 local PERF_TOP=2
 local PERF_STEP=BH+GAP
@@ -515,7 +515,6 @@ perfNote.Active=false
 perfNote.ZIndex=5
 perfNote.Parent=perfPage
 
--- Grab window
 local grabWindow=Instance.new("Frame")
 grabWindow.Size=UDim2.new(0,230,0,320)
 grabWindow.Position=UDim2.new(0.5,-350,0.5,-160)
@@ -656,7 +655,6 @@ listPadding.Parent=targetListFrame
 
 targetListFrame.AutomaticCanvasSize=Enum.AutomaticSize.Y
 
--- Movement Panel
 local MOVEMENT_BTN_W=130
 local MOVEMENT_BTN_H=28
 local MOVEMENT_PAD=6
@@ -713,7 +711,6 @@ local autoStealAllBtn=makeButton(movementPanel,"Auto Steal All",MOVEMENT_PAD,mov
 autoStealAllBtn.ZIndex=52
 autoStealAllBtn.TextSize=FS_SMALL
 
--- Lagger Panel
 local LAGGER_SCALE = IS_MOBILE and 0.7 or 1.0
 local function ls(v) return math.max(1, math.floor(v * LAGGER_SCALE)) end
 
@@ -1024,11 +1021,6 @@ local S={
 	_firePromptChecked=false,
 	lastValidGroundY=nil,
 	invisV2Enabled=SAVED.invisV2Enabled or false,
-	invisV2GhostFolder=nil,
-	invisV2GhostParts={},
-	invisV2SavedPartProps={},
-	invisV2HeartbeatConn=nil,
-	invisV2DescConn=nil,
 	invisV2Distance=10,
 }
 
@@ -1067,6 +1059,7 @@ local CONST={
 	BYPASS_SPIN_DURATION=0.7,
 	BYPASS_SPIN_SPEED=5,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
+	BYPASS_FORWARD_TWEEN_DELAY=0.3,
 	ANTI_RAGDOLL_HIGH_SPEED=100,
 	ANTI_RAGDOLL_RESTORE_DIST=10,
 	TWEEN_ARC_ALTITUDE=250,
@@ -1185,19 +1178,22 @@ function F.updateToggle(btn,label,enabled)
 	btn.Text=label..(enabled and ": ON" or ": OFF")
 	btn.BackgroundColor3=enabled and BTN_ON or BTN_OFF
 end
+-- ★ Invisible ボタン: 3状態 (OFF / V1 / V2)
 function F.updateInvisibleButton()
 	if not UI.invisibleBtn then return end
-	local text = "Invisible: OFF"
-	if S.invisibleEnabled and S.invisV2Enabled then
-		text = "Invisible: ON+V2"
-	elseif S.invisibleEnabled then
-		text = "Invisible: ON"
+	local text, color
+	if S.invisibleEnabled then
+		text = "Invisible: V1"
+		color = BTN_ON
 	elseif S.invisV2Enabled then
 		text = "Invisible: V2"
+		color = BTN_ON
+	else
+		text = "Invisible: OFF"
+		color = BTN_OFF
 	end
 	UI.invisibleBtn.Text = text
-	local active = S.invisibleEnabled or S.invisV2Enabled
-	UI.invisibleBtn.BackgroundColor3 = active and BTN_ON or BTN_OFF
+	UI.invisibleBtn.BackgroundColor3 = color
 end
 function F.updateOptimizerButton()
 	if not UI.optimizerBtn then return end
@@ -1396,6 +1392,7 @@ function F.optPark(f,inst)
 		end
 	end)
 end
+-- ★ サーバー作成の V2 ゴーストも検出
 function F.isGhostInstance(inst):boolean
 	if S.invisibleGhostFolder then
 		local ok,res=pcall(function()
@@ -1403,13 +1400,17 @@ function F.isGhostInstance(inst):boolean
 		end)
 		if ok and res then return true end
 	end
-	if S.invisV2GhostFolder then
-		local ok,res=pcall(function()
-			return inst==S.invisV2GhostFolder or inst:IsDescendantOf(S.invisV2GhostFolder)
-		end)
-		if ok and res then return true end
-	end
-	return false
+	local ok,res=pcall(function()
+		local p = inst
+		while p and p ~= workspace do
+			if p:IsA("Folder") and p.Name:sub(1, 10) == "MroxGhost_" then
+				return true
+			end
+			p = p.Parent
+		end
+		return false
+	end)
+	return ok and res
 end
 function F.optIsPlayerCharacter(inst):boolean
 	if F.isGhostInstance(inst) then return true end
@@ -1811,7 +1812,6 @@ function F.makeRayParams():RaycastParams
 	params.FilterType=Enum.RaycastFilterType.Exclude
 	local list={}
 	if S.invisibleGhostFolder then table.insert(list,S.invisibleGhostFolder) end
-	if S.invisV2GhostFolder then table.insert(list,S.invisV2GhostFolder) end
 	for _,plr in ipairs(Players:GetPlayers()) do
 		if plr.Character then table.insert(list,plr.Character) end
 	end
@@ -1930,7 +1930,7 @@ function F.setInfiniteJump(enabled)
 	end
 end
 
--- ===== Invisible (地下) =====
+-- ===== Invisible V1 (地下) =====
 function F.destroyGhost()
 	if S.invisibleGhostFolder then
 		pcall(function() S.invisibleGhostFolder:Destroy() end)
@@ -2378,6 +2378,10 @@ function F.startInvisibleLoop()
 end
 
 function F.setInvisible(enabled)
+	-- ★ V2がONの時はV1をONにできない
+	if enabled and S.invisV2Enabled then
+		F.setInvisibleV2(false)
+	end
 	S.invisibleEnabled=enabled
 	if enabled then
 		S.invisibleAutoDisabled = false
@@ -2431,7 +2435,7 @@ function F.setInvisible(enabled)
 		end)
 
 		F.startInvisibleLoop()
-		F.setStatus(("Invisible ON (Underground %d / Down)"):format(S.invisibleDepth),Color3.fromRGB(0,220,255))
+		F.setStatus(("Invisible V1 ON (Underground %d / Down)"):format(S.invisibleDepth),Color3.fromRGB(0,220,255))
 	else
 		if char then
 			F.setGhostVisible(true)
@@ -2463,177 +2467,39 @@ function F.setInvisible(enabled)
 		S.surfaceForTool=false
 		S._wasSurfaceForTool=false
 		S.lastValidGroundY=nil
-		F.setStatus("Invisible OFF",Color3.fromRGB(180,180,190))
+		F.setStatus("Invisible V1 OFF",Color3.fromRGB(180,180,190))
 	end
 end
 
--- ===== Invisible v2 =====
-function F.destroyInvisV2Ghost()
-	if S.invisV2GhostFolder then
-		pcall(function() S.invisV2GhostFolder:Destroy() end)
-		S.invisV2GhostFolder=nil
-	end
-	S.invisV2GhostParts={}
-end
-
-function F.restoreRealCharacterForV2()
-	for inst,props in pairs(S.invisV2SavedPartProps) do
-		pcall(function()
-			if inst and inst.Parent then
-				if inst:IsA("BasePart") then
-					inst.Transparency=props.transparency or 0
-					inst.LocalTransparencyModifier=props.ltm or 0
-				elseif inst:IsA("Decal") or inst:IsA("Texture") then
-					inst.Transparency=props.transparency or 0
-				end
-			end
-		end)
-	end
-	S.invisV2SavedPartProps={}
-end
-
-function F.createInvisV2Ghost()
-	F.destroyInvisV2Ghost()
-	local folder=Instance.new("Folder")
-	folder.Name="MroxInvisV2Ghost_"..player.Name
-	folder.Parent=workspace
-	S.invisV2GhostFolder=folder
-	S.invisV2GhostParts={}
-end
-
-function F.createSingleInvisV2Ghost(realPart, rightOffset)
-	if not S.invisV2GhostFolder then return end
-	if S.invisV2GhostParts[realPart] then return end
-	if not realPart:IsA("BasePart") then return end
-
-	local ghost=realPart:Clone()
-	ghost.Name="V2_"..realPart.Name
-	ghost.Anchored=true
-	ghost.CanCollide=false
-	ghost.CanTouch=false
-	ghost.CanQuery=false
-	ghost.Massless=true
-	ghost.LocalTransparencyModifier=0
-
-	for _,d in ipairs(ghost:GetDescendants()) do
-		if d:IsA("BaseScript") or d:IsA("LocalScript") or d:IsA("ModuleScript")
-		   or d:IsA("JointInstance") or d:IsA("Constraint")
-		   or d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Beam") then
-			d:Destroy()
-		end
-	end
-
-	ghost.CFrame=realPart.CFrame + rightOffset
-	ghost.Parent=S.invisV2GhostFolder
-	S.invisV2GhostParts[realPart]=ghost
-end
-
-function F.hideSinglePartForV2(part)
-	if S.invisV2SavedPartProps[part] then return end
-	if part:IsA("BasePart") then
-		S.invisV2SavedPartProps[part]={
-			transparency=part.Transparency,
-			ltm=part.LocalTransparencyModifier,
-		}
-		part.Transparency=1
-		part.LocalTransparencyModifier=0
-	elseif part:IsA("Decal") or part:IsA("Texture") then
-		S.invisV2SavedPartProps[part]={transparency=part.Transparency}
-		part.Transparency=1
-	end
-end
-
--- ★ V2 ghost sync: 親チェック削除で全 BasePart を対象に
-function F.syncInvisV2Ghost()
-	if not S.invisV2Enabled then return end
-	local char=player.Character
-	if not char then return end
-	local root=char:FindFirstChild("HumanoidRootPart")
-	if not root then return end
-
-	local rightOffset=root.CFrame.RightVector * S.invisV2Distance
-
-	-- 削除された realPart の ghost を掃除
-	local toRemove={}
-	for realPart,ghostPart in pairs(S.invisV2GhostParts) do
-		if not realPart or not realPart.Parent then
-			table.insert(toRemove, realPart)
-		end
-	end
-	for _,realPart in ipairs(toRemove) do
-		local ghostPart=S.invisV2GhostParts[realPart]
-		if ghostPart then pcall(function() ghostPart:Destroy() end) end
-		S.invisV2GhostParts[realPart]=nil
-	end
-
-	-- 新規 part の ghost 作成 + 透明化 (★ 全ての BasePart が対象)
-	for _,desc in ipairs(char:GetDescendants()) do
-		if desc:IsA("BasePart") and not S.invisV2GhostParts[desc] then
-			F.createSingleInvisV2Ghost(desc, rightOffset)
-			F.hideSinglePartForV2(desc)
-		end
-	end
-
-	-- 全 ghost の CFrame 更新
-	for realPart,ghostPart in pairs(S.invisV2GhostParts) do
-		if realPart and realPart.Parent and ghostPart and ghostPart.Parent then
-			pcall(function()
-				ghostPart.CFrame=realPart.CFrame + rightOffset
-			end)
-		end
-	end
-end
-
+-- ===== Invisible V2 (Server-replicated) =====
+-- ★ サーバースクリプトに RemoteEvent で依頼する方式に変更
+-- サーバーが ghost 作成 + キャラ透明化 → 全プレイヤーに反映される
 function F.setInvisibleV2(enabled)
+	-- ★ V1がONの時はV1をOFFにする
+	if enabled and S.invisibleEnabled then
+		F.setInvisible(false)
+	end
 	S.invisV2Enabled=enabled
 	F.refreshToggles()
 	F.persistConfig()
 
-	if S.invisV2HeartbeatConn then
-		S.invisV2HeartbeatConn:Disconnect()
-		S.invisV2HeartbeatConn=nil
-	end
-	if S.invisV2DescConn then
-		S.invisV2DescConn:Disconnect()
-		S.invisV2DescConn=nil
-	end
-
-	if enabled then
-		local char=player.Character
-		if not char then
-			F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100))
+	local remote = ReplicatedStorage:FindFirstChild("MroxInvisV2Remote")
+	if not remote then
+		if enabled then
+			F.setStatus("Server remote がありません (V2には ServerScript が必要)",Color3.fromRGB(255,100,100))
 			S.invisV2Enabled=false
 			F.refreshToggles()
 			F.persistConfig()
-			return
 		end
-		S.invisV2SavedPartProps={}
-		F.createInvisV2Ghost()
-		F.syncInvisV2Ghost()
-		S.invisV2HeartbeatConn=RunService.Heartbeat:Connect(function()
-			if not S.invisV2Enabled then return end
-			F.syncInvisV2Ghost()
-		end)
-		-- ★ DescendantAdded で即座にキャッチ（ブレインロット対応）
-		S.invisV2DescConn = char.DescendantAdded:Connect(function(desc)
-			if not S.invisV2Enabled then return end
-			if desc:IsA("BasePart") then
-				task.defer(function()
-					if not S.invisV2Enabled or not desc.Parent then return end
-					if S.invisV2GhostParts[desc] then return end
-					local root = char:FindFirstChild("HumanoidRootPart")
-					if not root then return end
-					local rightOffset = root.CFrame.RightVector * S.invisV2Distance
-					F.createSingleInvisV2Ghost(desc, rightOffset)
-					F.hideSinglePartForV2(desc)
-				end)
-			end
-		end)
-		F.setStatus("Invisible v2 ON (右にゴースト・本体透明)", Color3.fromRGB(255,100,180))
+		return
+	end
+
+	if enabled then
+		remote:FireServer("on", {distance = S.invisV2Distance})
+		F.setStatus("Invisible V2 ON (右にゴースト・全プレイヤーに反映)",Color3.fromRGB(255,100,180))
 	else
-		F.restoreRealCharacterForV2()
-		F.destroyInvisV2Ghost()
-		F.setStatus("Invisible v2 OFF", Color3.fromRGB(180,180,190))
+		remote:FireServer("off")
+		F.setStatus("Invisible V2 OFF",Color3.fromRGB(180,180,190))
 	end
 end
 
@@ -3921,7 +3787,7 @@ function F.instantSteal()
 	end
 end
 
--- ★ Bypass Mode Forward TP: 1回TP → 疑似終了 → 1秒後に tween で同距離
+-- ★ Bypass Mode Forward TP: 1回TP → 短いクールタイム → tween で同距離
 function F.forwardTeleport()
 	local now=os.clock()
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
@@ -3948,16 +3814,15 @@ function F.forwardTeleport()
 	S.isTeleporting=true
 
 	if S.bypassModeEnabled and not S.invisibleEnabled then
-		-- 1回目: 即時TP
 		F.doInstantTeleport(char, root, targetPos)
 		S.isTeleporting = false
 		S.lastTeleportTime = os.clock()
 		F.setStatus(("Forward TP (Bypass): %.0f studs"):format(FORWARD_TP_DISTANCE), Color3.fromRGB(0,180,255))
 
-		-- 2回目: 1秒後に tween で同距離進む
 		local savedForward = forward
 		task.spawn(function()
-			task.wait(1.0)
+			-- ★ クールタイム短縮 (1.0 → 0.3)
+			task.wait(CONST.BYPASS_FORWARD_TWEEN_DELAY)
 			if player.Character ~= char then return end
 			if not S.bypassModeEnabled then return end
 			if S.invisibleEnabled then return end
@@ -4151,32 +4016,23 @@ if UI.infiniteJumpBtn then
 		end)
 	end)
 end
--- ★ Invisible: シングルクリック=通常 / ダブルクリック=V2
-do
-	local pendingInvisibleNormal = false
-	local lastInvisibleClickTime = 0
-	if UI.invisibleBtn then
-		UI.invisibleBtn.MouseButton1Click:Connect(function()
-			local now = os.clock()
-			local dt = now - lastInvisibleClickTime
-			lastInvisibleClickTime = now
-
-			if dt < 0.4 and dt > 0 then
-				-- ダブルクリック: Invisible v2 トグル
-				pendingInvisibleNormal = false
-				pcall(function() F.setInvisibleV2(not S.invisV2Enabled) end)
+-- ★ Invisible: 3-state cycle (OFF → V1 → V2 → OFF)
+if UI.invisibleBtn then
+	UI.invisibleBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			if S.invisibleEnabled then
+				-- V1 ON → V2 ON
+				F.setInvisible(false)
+				F.setInvisibleV2(true)
+			elseif S.invisV2Enabled then
+				-- V2 ON → OFF
+				F.setInvisibleV2(false)
 			else
-				-- シングルクリック: 少し待ってから通常 Invisible トグル
-				pendingInvisibleNormal = true
-				task.delay(0.4, function()
-					if pendingInvisibleNormal then
-						pendingInvisibleNormal = false
-						pcall(function() F.setInvisible(not S.invisibleEnabled) end)
-					end
-				end)
+				-- OFF → V1 ON
+				F.setInvisible(true)
 			end
 		end)
-	end
+	end)
 end
 if UI.autoGrabBtn then
 	UI.autoGrabBtn.MouseButton1Click:Connect(function() pcall(function() F.setAutoGrab(not S.autoGrabEnabled) end) end)
@@ -4245,13 +4101,14 @@ if UI.resetConfigBtn then
 				UI.targetDisplayLabel.Text="Target: (未選択)"
 				UI.targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
 			end
-			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn","antiRagdollConn","invisV2HeartbeatConn","invisV2DescConn"}) do
+			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn","antiRagdollConn"}) do
 				if S[connName] then S[connName]:Disconnect(); S[connName]=nil end
 			end
 			F.unloadInvisibleAnimations()
 			F.destroyGhost()
-			F.restoreRealCharacterForV2()
-			F.destroyInvisV2Ghost()
+			-- ★ サーバーのV2ゴーストを削除するよう依頼
+			local remote = ReplicatedStorage:FindFirstChild("MroxInvisV2Remote")
+			if remote then pcall(function() remote:FireServer("off") end) end
 			if player.Character then
 				F.setCharacterSurfaceVisible(player.Character, true)
 				F.restoreRealCharacter(player.Character)
@@ -4420,10 +4277,6 @@ pcall(function()
 		F.unloadInvisibleAnimations()
 		F.destroyGhost()
 		S.invisibleSavedPartProps={}
-		if S.invisV2HeartbeatConn then S.invisV2HeartbeatConn:Disconnect(); S.invisV2HeartbeatConn=nil end
-		if S.invisV2DescConn then S.invisV2DescConn:Disconnect(); S.invisV2DescConn=nil end
-		F.restoreRealCharacterForV2()
-		F.destroyInvisV2Ghost()
 		if S.unwalkEnabled then
 			task.wait(0.1)
 			F.applyUnWalkNow()
@@ -4444,12 +4297,15 @@ pcall(function()
 				end
 			end)
 		end
+		-- ★ V2再適用: サーバーに再送信
 		if wasInvisV2 then
 			task.spawn(function()
 				task.wait(0.5)
-				if S.invisV2Enabled and player.Character then
-					F.setInvisibleV2(false)
-					F.setInvisibleV2(true)
+				if S.invisV2Enabled and player.Character == char then
+					local remote = ReplicatedStorage:FindFirstChild("MroxInvisV2Remote")
+					if remote then
+						remote:FireServer("on", {distance = S.invisV2Distance})
+					end
 				end
 			end)
 		end
@@ -4488,8 +4344,15 @@ pcall(function()
 	F.updateGrabModeButtons()
 	F.applyWalkSpeedNow()
 
+	-- ★ V2起動時復元: サーバーに送信
 	if S.invisV2Enabled then
-		task.spawn(function() task.wait(1); F.setInvisibleV2(true) end)
+		task.spawn(function()
+			task.wait(1)
+			local remote = ReplicatedStorage:FindFirstChild("MroxInvisV2Remote")
+			if remote then
+				remote:FireServer("on", {distance = S.invisV2Distance})
+			end
+		end)
 	end
 end)
 
@@ -4501,7 +4364,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v1.6 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v1.7 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
