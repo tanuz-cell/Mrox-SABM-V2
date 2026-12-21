@@ -1,6 +1,6 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.2
-か--  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.3
+--  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
 --  ※ ServerScript 不要 / getconnections はエグゼキュータ専用
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
@@ -167,7 +167,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v2.2 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v2.3 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.BuilderSansExtraBold
@@ -892,7 +892,7 @@ M.TP_WALK_SPEED_MAX=TP_WALK_SPEED_MAX
 end -- end PART 1
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 2 : Main Features (P2) - v2.2
+-- PART 2 : Main Features (P2) - v2.3
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P2] start")
@@ -1027,6 +1027,7 @@ local S={
 	invisibleAnimateScriptWasDisabled=nil,
 	invisibleSuspend=false,
 	invisibleSurfacePos=nil,
+	invisibleSuspendCamOffset=nil,
 	invisibleSavedWalkSpeed=nil,
 	invisibleSavedMaxHealth=nil,
 	invisibleAutoDisabled=false,
@@ -1055,8 +1056,16 @@ local S={
 	invisV2SavedMaxHealth=nil,
 	invisV2Suspend=false,
 	invisV2SuspendPos=nil,
+	invisV2SuspendCamOffset=nil,
 	invisV2AutoDisabled=false,
 	invisV2LastCheck=0,
+	-- ★ ITSB v3 Prediction 用
+	itsbPodiums={},
+	itsbPromptCache={},
+	itsbIsStealing=false,
+	itsbLastAutoCheck=0,
+	itsbPredictFactor=0.25,
+	itsbRescanConn=nil,
 }
 
 local CONST={
@@ -1095,9 +1104,9 @@ local CONST={
 	BYPASS_SPIN_SPEED=2,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
 	-- ★ Bypass Forward TP 連鎖設定 (studsの間隔を広げた)
-	BYPASS_FORWARD_CHAIN_STEP=8,
+	BYPASS_FORWARD_CHAIN_STEP=20,
 	BYPASS_FORWARD_CHAIN_COUNT=3,
-	BYPASS_FORWARD_CHAIN_INTERVAL=0.05,
+	BYPASS_FORWARD_CHAIN_INTERVAL=0.08,
 	-- ★ Half Hold 方式 (参考コードから)
 	HALF_HOLD_MIN=1.3,
 	HALF_HOLD_MAX=2.6,
@@ -2470,7 +2479,11 @@ function F.startInvisibleLoop()
 				root.CFrame=CFrame.new(S.invisibleSurfacePos) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
 				root.AssemblyLinearVelocity=Vector3.zero
 				root.AssemblyAngularVelocity=Vector3.zero
-				humanoid.CameraOffset=Vector3.zero
+				if S.invisibleSuspendCamOffset then
+					humanoid.CameraOffset = S.invisibleSuspendCamOffset
+				else
+					humanoid.CameraOffset=Vector3.zero
+				end
 				F.disableDangerStates(humanoid)
 				if humanoid.Health<humanoid.MaxHealth then humanoid.Health=humanoid.MaxHealth end
 			end
@@ -2618,6 +2631,7 @@ function F.setInvisible(enabled)
 		S.invisibleVirtualVelY=0
 		S.invisibleSuspend=false
 		S.invisibleSurfacePos=nil
+		S.invisibleSuspendCamOffset=nil
 		S.surfaceForTool=false
 		S._wasSurfaceForTool=false
 		S.lastValidGroundY=nil
@@ -2837,7 +2851,13 @@ function F.startInvisV2Loop()
 		local root=char:FindFirstChild("HumanoidRootPart")
 		if not humanoid or not root then return end
 
-		if S.invisV2Suspend then return end
+		if S.invisV2Suspend then
+			-- ★ 視点バグ修正: suspend 中は CameraOffset を保持
+			if S.invisV2SuspendCamOffset then
+				humanoid.CameraOffset = S.invisV2SuspendCamOffset
+			end
+			return
+		end
 		if S.isTeleporting then return end
 		if S.bypassInProgress then return end
 
@@ -2888,6 +2908,7 @@ function F.setInvisibleV2(enabled)
 		S.invisV2LastCheck = 0
 		S.invisV2Suspend = false
 		S.invisV2SuspendPos = nil
+		S.invisV2SuspendCamOffset = nil
 		S.invisibleMode = "V2"
 	end
 	F.refreshToggles()
@@ -2968,6 +2989,7 @@ function F.setInvisibleV2(enabled)
 		S.invisV2VelY=0
 		S.invisV2Suspend=false
 		S.invisV2SuspendPos=nil
+		S.invisV2SuspendCamOffset=nil
 		F.setStatus("Invisible V2 OFF", Color3.fromRGB(180,180,190))
 	end
 end
@@ -3054,7 +3076,7 @@ function F.setupToolHook()
 	end)
 end
 
--- ===== Auto Grab =====
+-- ===== Auto Grab (ITSB v3 Prediction) =====
 function F.getEffectivePosition()
 	if S.invisibleEnabled and S.invisibleVirtualPos then
 		return S.invisibleVirtualPos
@@ -3189,7 +3211,6 @@ function F.executeHalfHoldSteal(prompt, promptPos)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not root then return false end
 
-	-- 1. getconnections で hold / trigger の関数を事前取得
 	local holdFns = {}
 	local triggerFns = {}
 	pcall(function()
@@ -3211,7 +3232,6 @@ function F.executeHalfHoldSteal(prompt, promptPos)
 
 	local hasGetConns = (#holdFns > 0 or #triggerFns > 0)
 
-	-- 2. 位置を保存して suspended 状態を管理
 	local savedPos = root.Position
 	local savedLook = root.CFrame.LookVector
 
@@ -3221,43 +3241,39 @@ function F.executeHalfHoldSteal(prompt, promptPos)
 	if S.invisibleEnabled and not S.invisibleSuspend then
 		S.invisibleSuspend = true
 		S.invisibleSurfacePos = promptPos
+		S.invisibleSuspendCamOffset = char:FindFirstChildOfClass("Humanoid") and char:FindFirstChildOfClass("Humanoid").CameraOffset or Vector3.zero
 		suspendedInvis = true
 	end
 	if S.invisV2Enabled and not S.invisV2Suspend then
 		S.invisV2Suspend = true
 		S.invisV2SuspendPos = promptPos
+		S.invisV2SuspendCamOffset = char:FindFirstChildOfClass("Humanoid") and char:FindFirstChildOfClass("Humanoid").CameraOffset or Vector3.zero
 		suspendedV2 = true
 	end
 
-	-- 3. プロンプト位置へテレポート (promptPos は part.Position と一致)
 	root.CFrame = CFrame.new(promptPos, promptPos + savedLook)
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 
 	task.wait(0.03)
 
-	-- 4. 無効化チェック
 	if not prompt.Parent then
 		root.CFrame = CFrame.new(savedPos, savedPos + savedLook)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
-		if suspendedInvis then S.invisibleSuspend=false; S.invisibleSurfacePos=nil end
-		if suspendedV2 then S.invisV2Suspend=false; S.invisV2SuspendPos=nil end
+		if suspendedInvis then S.invisibleSuspend=false; S.invisibleSurfacePos=nil; S.invisibleSuspendCamOffset=nil end
+		if suspendedV2 then S.invisV2Suspend=false; S.invisV2SuspendPos=nil; S.invisV2SuspendCamOffset=nil end
 		return false
 	end
 
-	-- 5. Half Hold 実行 (または fallback)
 	local success = false
 	if hasGetConns then
-		-- (a) hold begin の発火
 		for _, fn in ipairs(holdFns) do
 			task.spawn(fn)
 		end
 
-		-- (b) HalfHoldMin 待機
 		task.wait(CONST.HALF_HOLD_MIN)
 
-		-- (c) 距離チェック + Triggered 発火
 		if prompt.Parent and player.Character == char then
 			local part = F.getPromptPart(prompt)
 			local inRange = true
@@ -3272,30 +3288,28 @@ function F.executeHalfHoldSteal(prompt, promptPos)
 			end
 		end
 
-		-- (d) 発火後、少し待ってフィードバック
 		task.wait(CONST.HALF_ENTRY_DELAY)
 	else
-		-- getconnections が無い場合は通常 fireproximityprompt にフォールバック
 		F.triggerPrompt(prompt)
 		task.wait(0.1)
 		success = true
 	end
 
-	-- 6. 元の位置へ戻す
 	if root and root.Parent then
 		root.CFrame = CFrame.new(savedPos, savedPos + savedLook)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
 	end
 
-	-- 7. suspend を解除
 	if suspendedInvis then
 		S.invisibleSuspend = false
 		S.invisibleSurfacePos = nil
+		S.invisibleSuspendCamOffset = nil
 	end
 	if suspendedV2 then
 		S.invisV2Suspend = false
 		S.invisV2SuspendPos = nil
+		S.invisV2SuspendCamOffset = nil
 	end
 
 	return success
@@ -3315,13 +3329,14 @@ function F.triggerPromptAtPosition(prompt, surfacePos)
 		local resolvedSurface = surfacePos and F.resolveTargetPosition(surfacePos) or S.invisV2GroundPos
 		if not resolvedSurface then F.triggerPrompt(prompt); return end
 
+		-- ★ 視点バグ修正: suspend 中は V2 ループが CameraOffset を保持
 		S.invisV2Suspend = true
 		S.invisV2SuspendPos = resolvedSurface
+		S.invisV2SuspendCamOffset = humanoid and humanoid.CameraOffset or Vector3.zero
 
 		root.CFrame = CFrame.new(resolvedSurface)
 		root.AssemblyLinearVelocity = Vector3.zero
 		root.AssemblyAngularVelocity = Vector3.zero
-		if humanoid then humanoid.CameraOffset = Vector3.zero end
 
 		RunService.Heartbeat:Wait()
 		task.wait(CONST.SURFACE_REPLICATION_WAIT)
@@ -3329,6 +3344,7 @@ function F.triggerPromptAtPosition(prompt, surfacePos)
 		if humanoid and humanoid.Health<=0 then
 			S.invisV2Suspend = false
 			S.invisV2SuspendPos = nil
+			S.invisV2SuspendCamOffset = nil
 			return
 		end
 
@@ -3338,6 +3354,7 @@ function F.triggerPromptAtPosition(prompt, surfacePos)
 
 		S.invisV2Suspend = false
 		S.invisV2SuspendPos = nil
+		S.invisV2SuspendCamOffset = nil
 		return
 	end
 
@@ -3359,10 +3376,10 @@ function F.triggerPromptAtPosition(prompt, surfacePos)
 
 	S.invisibleSuspend=true
 	S.invisibleSurfacePos=resolvedSurface
+	S.invisibleSuspendCamOffset = humanoid and humanoid.CameraOffset or Vector3.zero
 	root.CFrame=CFrame.new(resolvedSurface) * CFrame.Angles(0, S.invisibleFaceYaw or 0, 0)
 	root.AssemblyLinearVelocity=Vector3.zero
 	root.AssemblyAngularVelocity=Vector3.zero
-	if humanoid then humanoid.CameraOffset=Vector3.zero end
 
 	RunService.Heartbeat:Wait()
 	task.wait(CONST.SURFACE_REPLICATION_WAIT)
@@ -3370,6 +3387,7 @@ function F.triggerPromptAtPosition(prompt, surfacePos)
 	if humanoid and humanoid.Health<=0 then
 		S.invisibleSurfacePos=nil
 		S.invisibleSuspend=false
+		S.invisibleSuspendCamOffset=nil
 		return
 	end
 
@@ -3379,6 +3397,7 @@ function F.triggerPromptAtPosition(prompt, surfacePos)
 
 	S.invisibleSurfacePos=nil
 	S.invisibleSuspend=false
+	S.invisibleSuspendCamOffset=nil
 end
 
 function F.detectStolen(prompt, part, beforeEnabled, beforePos)
@@ -3900,7 +3919,163 @@ function F.setAutoStealAll(enabled)
 	end
 end
 
--- ★ Auto Grab: 参考コードベース (Half Hold 方式)
+-- ★ ITSB v3 Prediction Auto Grab (新規実装)
+function F.itsbRescan()
+	local podiums = {}
+	local plotsFolder = workspace:FindFirstChild("Plots")
+	if not plotsFolder then S.itsbPodiums = podiums; return end
+
+	for _, plot in ipairs(plotsFolder:GetChildren()) do
+		if plot:IsA("Model") then
+			local sign = plot:FindFirstChild("PlotSign")
+			local yourBase = sign and sign:FindFirstChild("YourBase")
+			if not (yourBase and yourBase:IsA("BillboardGui") and yourBase.Enabled) then
+				local podiumFolder = plot:FindFirstChild("Podiums") or plot:FindFirstChild("AnimalPodiums")
+				if podiumFolder then
+					for _, podium in ipairs(podiumFolder:GetChildren()) do
+						if podium:IsA("Model") and podium:FindFirstChild("Base") then
+							local pos = podium:GetPivot().Position
+							local uid = plot.Name .. "_" .. podium.Name
+							table.insert(podiums, {
+								uid = uid,
+								pos = pos,
+								plot = plot.Name,
+								podium = podium,
+							})
+						end
+					end
+				end
+			end
+		end
+	end
+	S.itsbPodiums = podiums
+end
+
+function F.itsbGetPrompt(data)
+	local cached = S.itsbPromptCache[data.uid]
+	if cached and cached.Parent then return cached end
+
+	local base = data.podium:FindFirstChild("Base")
+	if base then
+		local spawn = base:FindFirstChild("Spawn")
+		if spawn then
+			local attach = spawn:FindFirstChild("PromptAttachment")
+			if attach then
+				for _, obj in ipairs(attach:GetChildren()) do
+					if obj:IsA("ProximityPrompt") and obj.Enabled then
+						S.itsbPromptCache[data.uid] = obj
+						return obj
+					end
+				end
+			end
+		end
+		for _, obj in ipairs(base:GetDescendants()) do
+			if obj:IsA("ProximityPrompt") and obj.Enabled then
+				S.itsbPromptCache[data.uid] = obj
+				return obj
+			end
+		end
+		for _, obj in ipairs(data.podium.Parent:GetDescendants()) do
+			if obj:IsA("ProximityPrompt") and obj.Enabled and
+			   (obj.ActionText:lower():find("steal") or obj.ObjectText:lower():find("brain")) then
+				S.itsbPromptCache[data.uid] = obj
+				return obj
+			end
+		end
+	end
+	return nil
+end
+
+function F.itsbFirePrompt(prompt)
+	if not prompt or not prompt.Parent then return false end
+	local fireFn = F.getFirePromptFn()
+	if type(fireFn) == "function" then
+		pcall(fireFn, prompt, 9e9, 0.05)
+		return true
+	end
+	if type(fireproximityprompt) == "function" then
+		pcall(fireproximityprompt, prompt)
+		return true
+	end
+	pcall(function()
+		prompt:InputHoldBegin()
+		task.wait(0.001)
+		prompt:InputHoldEnd()
+	end)
+	return true
+end
+
+function F.itsbAttemptSteal(data)
+	if S.itsbIsStealing then return false end
+	S.itsbIsStealing = true
+
+	local prompt = F.itsbGetPrompt(data)
+	local success = false
+
+	for i = 1, 8 do
+		if prompt and F.itsbFirePrompt(prompt) then
+			success = true
+		end
+		task.wait(0.001)
+		prompt = F.itsbGetPrompt(data)
+		if not prompt then break end
+	end
+
+	task.wait(0.08)
+	S.itsbIsStealing = false
+	return success
+end
+
+function F.itsbRunAuto()
+	if not S.autoGrabEnabled then return end
+	if S.itsbIsStealing then return end
+
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not hrp then return end
+
+	local pos = F.getEffectivePosition()
+	local velocity = hrp.AssemblyLinearVelocity or Vector3.new(0, 0, 0)
+	local nearest = nil
+	local minDist = math.huge
+	local predictFactor = S.itsbPredictFactor or 0.25
+
+	for _, data in ipairs(S.itsbPodiums) do
+		local diff = data.pos - pos
+		local dist = diff.Magnitude
+		if dist > 0.01 then
+			local dir = diff.Unit
+			local approachSpeed = velocity:Dot(dir)
+			local predictedDist = dist - (approachSpeed * predictFactor)
+			if predictedDist < minDist and predictedDist < S.currentGrabRadius then
+				minDist = predictedDist
+				nearest = data
+			end
+		end
+	end
+
+	if nearest then
+		F.maybeAutoInvisForSteal()
+		F.itsbAttemptSteal(nearest)
+		F.setStatus(("AutoGrab[ITSB]: %s (%.1f studs)"):format(nearest.uid, minDist), Color3.fromRGB(100, 220, 120))
+	end
+end
+
+function F.itsbStartAutoLoop()
+	if S.autoGrabConn then S.autoGrabConn:Disconnect(); S.autoGrabConn = nil end
+	S.autoGrabConn = RunService.Heartbeat:Connect(function()
+		if not S.autoGrabEnabled then return end
+		if S.itsbIsStealing then return end
+		if S.invisibleSuspend or S.invisV2Suspend then return end
+		if S.surfaceForTool then return end
+		if S.bypassInProgress then return end
+		if S.autoStealAllEnabled or S.autoStealAllActive then return end
+		local now = os.clock()
+		if now - S.itsbLastAutoCheck < 0.04 then return end
+		S.itsbLastAutoCheck = now
+		F.itsbRunAuto()
+	end)
+end
+
 function F.autoGrabClearState()
 	S.autoGrabStealActive=false
 	S.autoGrabCurrentPrompt=nil
@@ -3910,110 +4085,33 @@ function F.autoGrabClearState()
 	S.autoGrabStealStartTime=0
 end
 
-function F.runAutoGrab()
-	pcall(function()
-		if S.autoStealAllEnabled or S.autoStealAllActive then return end
-		if S.autoGrabStealActive then return end
-		local now=os.clock()
-		if now-S.lastStealTime<CONST.STEAL_COOLDOWN then return end
-		if S.bypassInProgress then return end
-		if S.isTeleporting then return end
-		if S.invisibleSuspend or S.invisV2Suspend then return end
-		if S.surfaceForTool then return end
-
-		local pos=F.getEffectivePosition()
-
-		local prompt, promptDist, promptPos
-		if S.grabMode=="All" then
-			prompt,promptDist,promptPos=F.findClosestPrompt(pos,S.currentGrabRadius,{skipFusing=true})
-		else
-			if not S.selectedTargetUid then
-				F.setStatus("Target未選択",Color3.fromRGB(255,200,100))
-				return
-			end
-			prompt,promptDist,promptPos=F.findTargetPrompt(pos,S.currentGrabRadius)
-			if not prompt then
-				F.setStatus("Targetが範囲外です",Color3.fromRGB(255,200,100))
-				return
-			end
-		end
-
-		if not prompt then return end
-
-		S.lastStealTime = now
-		S.autoGrabStealActive = true
-
-		local modeText = S.grabMode=="All" and "All" or "Target"
-
-		task.spawn(function()
-			local ok, err = pcall(function()
-				F.maybeAutoInvisForSteal()
-
-				local part = F.getPromptPart(prompt)
-				local beforeEnabled = prompt.Enabled
-				local beforePos = part and part.Position
-
-				S.autoGrabCurrentPrompt = prompt
-				S.autoGrabCurrentPart = part
-				S.autoGrabBeforeEnabled = beforeEnabled
-				S.autoGrabBeforePos = beforePos
-				S.autoGrabStealStartTime = os.clock()
-
-				-- ★ Half Hold 方式で実行
-				F.executeHalfHoldSteal(prompt, promptPos)
-
-				F.setStatus(("AutoGrab[%s]: Steal (%.1f studs)"):format(modeText, promptDist),Color3.fromRGB(100,220,120))
-
-				-- 検出ループ (steal 成功したか監視)
-				local startTime = os.clock()
-				while os.clock() - startTime < CONST.AUTO_GRAB_STEAL_TIMEOUT do
-					if not S.autoGrabEnabled then break end
-					if S.autoGrabCurrentPrompt ~= prompt then break end
-					if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
-						break
-					end
-					RunService.Heartbeat:Wait()
-				end
-			end)
-			if S.autoGrabEnabled then
-				task.wait(CONST.BYPASS_WALK_FORWARD_COOLDOWN)
-			end
-			F.autoGrabClearState()
-			S.lastStealTime = os.clock()
-			if not ok then
-				warn("[Mrox] autoGrab task error: "..tostring(err))
-			end
-		end)
-	end)
-end
-
 function F.setAutoGrab(enabled)
-	S.autoGrabEnabled=enabled
+	S.autoGrabEnabled = enabled
 	F.refreshToggles()
 	F.persistConfig()
-	if S.autoGrabConn then S.autoGrabConn:Disconnect(); S.autoGrabConn=nil end
-	if not enabled then
-		F.autoGrabClearState()
+
+	if S.autoGrabConn then S.autoGrabConn:Disconnect(); S.autoGrabConn = nil end
+	if S.itsbRescanConn then
+		pcall(task.cancel, S.itsbRescanConn)
+		S.itsbRescanConn = nil
 	end
+
 	if enabled then
-		S.lastAutoGrabCheck=os.clock()
-		S.autoGrabConn=RunService.Heartbeat:Connect(function()
-			if not S.autoGrabEnabled then return end
-			if S.invisibleSuspend or S.invisV2Suspend then return end
-			if S.surfaceForTool then return end
-			if S.bypassInProgress then return end
-			if S.autoStealAllEnabled or S.autoStealAllActive then return end
-			if S.autoGrabStealActive then return end
-			local now=os.clock()
-			if now-S.lastAutoGrabCheck>=CONST.AUTO_GRAB_INTERVAL then
-				S.lastAutoGrabCheck=now
-				F.runAutoGrab()
+		F.itsbRescan()
+		S.itsbLastAutoCheck = os.clock()
+		S.itsbIsStealing = false
+		F.itsbStartAutoLoop()
+		S.itsbRescanConn = task.spawn(function()
+			while S.autoGrabEnabled do
+				task.wait(3)
+				if not S.autoGrabEnabled then break end
+				F.itsbRescan()
 			end
 		end)
-		local modeText=S.grabMode=="All" and "All" or "Target"
-		F.setStatus(("Auto Grab ON (%s)"):format(modeText),Color3.fromRGB(255,100,180))
+		F.setStatus(("Auto Grab ON (ITSB Prediction / radius %.0f)"):format(S.currentGrabRadius), Color3.fromRGB(255, 100, 180))
 	else
-		F.setStatus("Auto Grab OFF",Color3.fromRGB(180,180,190))
+		S.itsbIsStealing = false
+		F.setStatus("Auto Grab OFF", Color3.fromRGB(180, 180, 190))
 	end
 end
 
@@ -4481,7 +4579,7 @@ function F.instantSteal()
 	end
 end
 
--- ★ Bypass Forward TP: (tp → target → -8 → target → -8) × 3回の高速振動
+-- ★ Bypass Forward TP: (tp → target → -20 → target → -20) × 3回の高速振動
 function F.forwardTeleport()
 	local now=os.clock()
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
@@ -4511,14 +4609,11 @@ function F.forwardTeleport()
 		local savedForward = forward
 		local backPos = targetPos - savedForward * CONST.BYPASS_FORWARD_CHAIN_STEP
 		
-		-- 初回 TP
 		F.doInstantTeleport(char, root, targetPos)
 		F.setStatus(("Forward TP (Bypass): %.0f studs"):format(FORWARD_TP_DISTANCE), Color3.fromRGB(0,180,255))
 		
-		-- 高速振動: (target → back → target → back) × 3回
 		task.spawn(function()
 			for i=1, CONST.BYPASS_FORWARD_CHAIN_COUNT do
-				-- target へ
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
@@ -4529,7 +4624,6 @@ function F.forwardTeleport()
 				curRoot.AssemblyLinearVelocity = Vector3.zero
 				curRoot.AssemblyAngularVelocity = Vector3.zero
 				
-				-- backPos (8 studs back)
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
@@ -4540,7 +4634,6 @@ function F.forwardTeleport()
 				curRoot.AssemblyLinearVelocity = Vector3.zero
 				curRoot.AssemblyAngularVelocity = Vector3.zero
 				
-				-- target へ
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
@@ -4551,7 +4644,6 @@ function F.forwardTeleport()
 				curRoot.AssemblyLinearVelocity = Vector3.zero
 				curRoot.AssemblyAngularVelocity = Vector3.zero
 				
-				-- backPos 再度
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
@@ -4888,10 +4980,12 @@ if UI.resetConfigBtn then
 			F.applyWalkSpeedNow()
 			S.invisibleSuspend=false
 			S.invisibleSurfacePos=nil
+			S.invisibleSuspendCamOffset=nil
 			S.surfaceForTool=false
 			S._wasSurfaceForTool=false
 			S.invisV2Suspend=false
 			S.invisV2SuspendPos=nil
+			S.invisV2SuspendCamOffset=nil
 			F.setStatus("Config Reset",Color3.fromRGB(255,150,150))
 		end)
 	end)
@@ -5025,6 +5119,7 @@ pcall(function()
 		S.invisibleVirtualVelY=0
 		S.invisibleSuspend=false
 		S.invisibleSurfacePos=nil
+		S.invisibleSuspendCamOffset=nil
 		S.surfaceForTool=false
 		S._wasSurfaceForTool=false
 		S.bypassInProgress=false
@@ -5050,6 +5145,7 @@ pcall(function()
 		S.invisV2VelY=0
 		S.invisV2Suspend=false
 		S.invisV2SuspendPos=nil
+		S.invisV2SuspendCamOffset=nil
 		S.invisV2AutoDisabled=false
 		S.invisV2LastCheck=0
 		if S.unwalkEnabled then
@@ -5137,7 +5233,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v2.2 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v2.3 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
