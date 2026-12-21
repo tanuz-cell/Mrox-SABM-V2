@@ -1,5 +1,5 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.4
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.5
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
 --  ※ ServerScript 不要 / getconnections はエグゼキュータ専用
 -- ============================================================
@@ -70,6 +70,7 @@ local DEFAULT_CONFIG={
 	semiTPWalkEnabled=false,semiTPWalkSpeed=50,
 	invisV2Enabled=false,
 	autoTPBackEnabled=false,
+	autoBuyFightEnabled=false,
 }
 
 local function loadConfig():{[string]:any}
@@ -168,7 +169,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v2.4 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v2.5 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.BuilderSansExtraBold
@@ -493,8 +494,9 @@ local invisibleModeBtn=makeButton(togglePage,"Mode: V1",0,TOGGLE_TOP+TOGGLE_STEP
 invisibleModeBtn.Visible=false
 local autoGrabBtn=makeButton(togglePage,"Auto Grab: OFF",0,TOGGLE_TOP+TOGGLE_STEP*3,BW,BH,BTN_OFF_COLOR,true)
 local antiRagdollBtn=makeButton(togglePage,"Anti Ragdoll: OFF",0,TOGGLE_TOP+TOGGLE_STEP*4,BW,BH,BTN_OFF_COLOR,true)
+local autoBuyFightBtn=makeButton(togglePage,"Auto Buy Fight: OFF",0,TOGGLE_TOP+TOGGLE_STEP*5,BW,BH,BTN_OFF_COLOR,true)
 
-local adjustHeaderY=TOGGLE_TOP+TOGGLE_STEP*5+4
+local adjustHeaderY=TOGGLE_TOP+TOGGLE_STEP*6+4
 local adjustHeader=makeSectionHeader(togglePage,adjustHeaderY,"ADJUST")
 
 local afterTogglesY=adjustHeaderY+16+4
@@ -861,6 +863,7 @@ M.autoGrabBtn=autoGrabBtn
 M.optimizerBtn=optimizerBtn
 M.unwalkBtn=unwalkBtn
 M.antiRagdollBtn=antiRagdollBtn
+M.autoBuyFightBtn=autoBuyFightBtn
 M.lagSwitchBtn=lagSwitchBtn
 M.lagMethodBtn=lagMethodBtn
 M.semiTPWalkBtn=semiTPWalkBtn
@@ -896,7 +899,7 @@ M.TP_WALK_SPEED_MAX=TP_WALK_SPEED_MAX
 end -- end PART 1
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 2 : Main Features (P2) - v2.4
+-- PART 2 : Main Features (P2) - v2.5
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P2] start")
@@ -925,6 +928,7 @@ local UI={
 	invisibleBtn=M.invisibleBtn, invisibleModeBtn=M.invisibleModeBtn,
 	autoGrabBtn=M.autoGrabBtn, optimizerBtn=M.optimizerBtn,
 	unwalkBtn=M.unwalkBtn, antiRagdollBtn=M.antiRagdollBtn,
+	autoBuyFightBtn=M.autoBuyFightBtn,
 	openGrabWindowBtn=M.openGrabWindowBtn, resetConfigBtn=M.resetConfigBtn,
 	grabModeAllBtn=M.grabModeAllBtn, grabModeTargetBtn=M.grabModeTargetBtn,
 	scanTargetsBtn=M.scanTargetsBtn, clearTargetBtn=M.clearTargetBtn,
@@ -983,6 +987,9 @@ local S={
 	autoInvisOnStealMode=SAVED.autoInvisOnStealMode or "V1",
 	autoReturnEnabled=SAVED.autoReturnEnabled or false,
 	autoTPBackEnabled=SAVED.autoTPBackEnabled or false,
+	autoBuyFightEnabled=SAVED.autoBuyFightEnabled or false,
+	autoBuyFightConn=nil,
+	autoBuyFightLastCheck=0,
 	bypassModeEnabled=SAVED.bypassModeEnabled or false,
 	_bypassGlitchLastTime=0,
 	autoStealAllEnabled=SAVED.autoStealAllEnabled or false,
@@ -1120,6 +1127,7 @@ local CONST={
 	INVISIBLE_V2_HEIGHT=60,
 	INVISIBLE_V2_EYE_LEVEL=1.5,
 	AUTO_TP_BACK_TIMEOUT=3.0,
+	AUTO_TP_BACK_START_DELAY=0.6,
 }
 
 local F={}
@@ -1155,6 +1163,7 @@ function F.persistConfig()
 	SAVED.currentSpeed=S.currentSpeed
 	SAVED.autoReturnEnabled=S.autoReturnEnabled
 	SAVED.autoTPBackEnabled=S.autoTPBackEnabled
+	SAVED.autoBuyFightEnabled=S.autoBuyFightEnabled
 	SAVED.bypassModeEnabled=S.bypassModeEnabled
 	SAVED.autoStealAllEnabled=S.autoStealAllEnabled
 	SAVED.noclipEnabled=S.noclipEnabled
@@ -1286,6 +1295,7 @@ function F.updateTogglesLayout()
 	end
 	place(UI.autoGrabBtn)
 	place(UI.antiRagdollBtn)
+	place(UI.autoBuyFightBtn)
 	
 	local adjustHeaderY = y + 4
 	if UI.adjustHeader then UI.adjustHeader.Position = UDim2.new(0, 0, 0, adjustHeaderY) end
@@ -1342,6 +1352,7 @@ function F.refreshToggles()
 	F.updateInvisibleModeButton()
 	F.updateToggle(UI.autoGrabBtn,"Auto Grab",S.autoGrabEnabled)
 	F.updateToggle(UI.antiRagdollBtn,"Anti Ragdoll",S.antiRagdollEnabled)
+	F.updateToggle(UI.autoBuyFightBtn,"Auto Buy Fight",S.autoBuyFightEnabled)
 	F.updateToggle(UI.unwalkBtn,"No Animation",S.unwalkEnabled)
 	F.updateToggle(UI.autoReturnBtn,"Auto Return",S.autoReturnEnabled)
 	F.updateToggle(UI.bypassModeBtn,"Bypass Mode",S.bypassModeEnabled)
@@ -1902,7 +1913,7 @@ function F.setAntiRagdoll(enabled)
 				S.antiRagdollLastGoodPos = root.Position
 			end
 		end)
-		F.setStatus("Anti Ragdoll ON (高速飛翔防止)", Color3.fromRGB(0, 220, 140))
+		F.setStatus("Anti Ragdoll ON", Color3.fromRGB(0, 220, 140))
 	else
 		F.setStatus("Anti Ragdoll OFF", Color3.fromRGB(180, 180, 190))
 	end
@@ -1995,14 +2006,6 @@ function F.resolveVirtualGround(pos):number
 	end
 	if S.lastValidGroundY then return S.lastValidGroundY end
 	return pos.Y
-end
-
-function F.isBlocked(from,to):(boolean,RaycastResult?)
-	local params=F.makeRayParams()
-	local dir=to-from
-	if dir.Magnitude<0.01 then return false,nil end
-	local result=workspace:Raycast(from,dir,params)
-	return result~=nil,result
 end
 
 function F.disableDangerStates(h)
@@ -3567,7 +3570,7 @@ function F.walkBackHold(root, originPos, holdTime)
 	root.AssemblyAngularVelocity = Vector3.zero
 end
 
--- ★ Auto TP Back リトライ
+-- ★ Auto TP Back リトライ (被弾検知 + プロンプト監視)
 function F.autoTPBackRetry(prompt, maxTime)
 	if not S.autoTPBackEnabled then return false end
 	if not prompt or not prompt.Parent then return false end
@@ -3577,6 +3580,14 @@ function F.autoTPBackRetry(prompt, maxTime)
 	local lastPos = nil
 	local part0 = F.getPromptPart(prompt)
 	if part0 then lastPos = part0.Position end
+
+	local initialHealth = nil
+	local initChar = player.Character
+	if initChar then
+		local hum = initChar:FindFirstChildOfClass("Humanoid")
+		if hum then initialHealth = hum.Health end
+	end
+	local hitDetected = false
 
 	while os.clock() - startTime < maxTime do
 		if not S.autoTPBackEnabled then return false end
@@ -3591,6 +3602,14 @@ function F.autoTPBackRetry(prompt, maxTime)
 		if not char then return false end
 		local root = char:FindFirstChild("HumanoidRootPart")
 		if not root then return false end
+		local hum = char:FindFirstChildOfClass("Humanoid")
+
+		-- 被弾検知
+		if hum and initialHealth and hum.Health < initialHealth - 1 then
+			hitDetected = true
+			initialHealth = hum.Health
+			F.setStatus("Auto TP Back: 被弾検知 → 再盗み", Color3.fromRGB(255,150,100))
+		end
 
 		local dist = (root.Position - newPos).Magnitude
 
@@ -3903,13 +3922,11 @@ function F.autoStealAllStart()
 		F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100))
 		return
 	end
-
 	S.autoStealAllEnabled = true
 	S.autoStealAllCancelled = false
 	F.refreshToggles()
 	F.persistConfig()
 	F.setStatus("Auto Steal All ON",Color3.fromRGB(255,100,180))
-
 	task.spawn(F.autoStealAllLoop)
 end
 
@@ -4093,7 +4110,6 @@ function F.itsbAttemptSteal(data)
 		return false
 	end
 
-	-- ★プロンプト実在時のみ透明化
 	F.maybeAutoInvisForSteal()
 
 	local success = false
@@ -4197,6 +4213,101 @@ function F.setAutoGrab(enabled)
 	else
 		S.itsbIsStealing = false
 		F.setStatus("Auto Grab OFF", Color3.fromRGB(180, 180, 190))
+	end
+end
+
+-- ===== Auto Buy Fight =====
+function F.getAllPurchasePrompts()
+	local list = {}
+	local seen = {}
+	local function scan(root)
+		for _, desc in ipairs(root:GetDescendants()) do
+			if desc:IsA("ProximityPrompt") and desc.Enabled then
+				local at = (desc.ActionText or ""):lower()
+				if at:find("purchase") or at:find("buy") or at:find("fight") then
+					local part = F.getPromptPart(desc)
+					if part and not seen[desc] then
+						seen[desc] = true
+						table.insert(list, {prompt = desc, part = part, pos = part.Position})
+					end
+				end
+			end
+		end
+	end
+	local plotsFolder = workspace:FindFirstChild("Plots")
+	if plotsFolder then
+		scan(plotsFolder)
+	end
+	if #list == 0 then
+		scan(workspace)
+	end
+	return list
+end
+
+function F.runAutoBuyFight()
+	if not S.autoBuyFightEnabled then return end
+	if S.isTeleporting then return end
+	if S.bypassInProgress then return end
+	if S.autoStealAllActive or S.autoStealAllEnabled then return end
+	if S.autoGrabStealActive then return end
+
+	local prompts = F.getAllPurchasePrompts()
+	if #prompts == 0 then return end
+
+	local char = player.Character
+	if not char then return end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+
+	for _, item in ipairs(prompts) do
+		if not S.autoBuyFightEnabled then return end
+		if not item.prompt.Parent or not item.prompt.Enabled then continue end
+
+		local part = F.getPromptPart(item.prompt)
+		if not part then continue end
+
+		local dist = (root.Position - part.Position).Magnitude
+		if dist > 8 then
+			local resolved = F.resolveTargetPosition(part.Position)
+			S.isTeleporting = true
+			F.doInstantTeleport(char, root, resolved)
+			task.wait(0.05)
+			S.isTeleporting = false
+			if player.Character ~= char then return end
+			root = char:FindFirstChild("HumanoidRootPart")
+			if not root then return end
+		end
+
+		F.triggerPrompt(item.prompt)
+		task.wait(0.1)
+
+		if not S.autoBuyFightEnabled then return end
+	end
+end
+
+function F.setAutoBuyFight(enabled)
+	S.autoBuyFightEnabled = enabled
+	F.refreshToggles()
+	F.persistConfig()
+
+	if S.autoBuyFightConn then
+		S.autoBuyFightConn:Disconnect()
+		S.autoBuyFightConn = nil
+	end
+
+	if enabled then
+		S.autoBuyFightLastCheck = 0
+		S.autoBuyFightConn = RunService.Heartbeat:Connect(function()
+			if not S.autoBuyFightEnabled then return end
+			if S.isTeleporting or S.bypassInProgress then return end
+			local now = os.clock()
+			if now - (S.autoBuyFightLastCheck or 0) < 0.1 then return end
+			S.autoBuyFightLastCheck = now
+			task.spawn(F.runAutoBuyFight)
+		end)
+		F.setStatus("Auto Buy Fight ON", Color3.fromRGB(255, 150, 100))
+	else
+		F.setStatus("Auto Buy Fight OFF", Color3.fromRGB(180, 180, 190))
 	end
 end
 
@@ -4555,6 +4666,7 @@ function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 	S.activeConn = conn
 end
 
+-- ★ Insta Steal (修正版): 対象へ直接TP
 function F.instantSteal()
 	local char=player.Character
 	if not char then F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100)); return end
@@ -4564,11 +4676,8 @@ function F.instantSteal()
 	if S.isTeleporting and (os.clock()-S.lastTeleportTime)>CONST.TELEPORT_STUCK_TIMEOUT then
 		F.cancelActive()
 	end
-	local tpTargetPos=S.respawnTPPosition
-	if not tpTargetPos then
-		F.setStatus("リスポーン位置未取得",Color3.fromRGB(255,200,100))
-		return
-	end
+
+	-- 対象プロンプト検索 (respawnTPPositionに依存しない)
 	local targetPrompt=nil
 	local targetPromptPos=nil
 	if S.selectedTargetUid then
@@ -4585,98 +4694,85 @@ function F.instantSteal()
 		end
 		if not targetPrompt then F.setStatus("盗み対象が見つかりません",Color3.fromRGB(255,200,100)); return end
 	end
+	if not targetPromptPos then F.setStatus("盗み対象位置が取得できません",Color3.fromRGB(255,200,100)); return end
+
 	local now=os.clock()
 	if now-S.lastTeleportTime<CONST.COOLDOWN then F.setStatus("クールダウン中...",Color3.fromRGB(255,200,100)); return end
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
 	if S.bypassInProgress then F.setStatus("Auto Steal実行中...",Color3.fromRGB(255,200,100)); return end
+
+	-- 記録: origin (戻り先) と target (TP先)
+	local originPos = F.getEffectivePosition()
+	local targetPos = F.resolveTargetPosition(targetPromptPos)
+
 	F.setStatus("Insta Steal: 盗み実行中...",Color3.fromRGB(0,180,255))
-
 	F.maybeAutoInvisForSteal()
+	S.isTeleporting = true
 
-	local resolvedPos=F.resolveTargetPosition(tpTargetPos)
-	local originPos=S.invisibleEnabled and S.invisibleVirtualPos or (S.invisV2Enabled and S.invisV2GroundPos) or root.Position
-	S.isTeleporting=true
-
-	if S.bypassModeEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
-		F.doInstantTeleport(char, root, resolvedPos)
-		if player.Character ~= char then S.isTeleporting = false; return end
-		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
-		if S.autoTPBackEnabled and targetPrompt and targetPrompt.Parent and targetPrompt:IsDescendantOf(workspace) and targetPrompt.Enabled then
-			task.spawn(function()
-				F.autoTPBackRetry(targetPrompt, CONST.AUTO_TP_BACK_TIMEOUT)
-			end)
-		end
-		if player.Character == char then
+	-- === ステップ1: 盗み実行 ===
+	if S.invisibleEnabled or S.invisV2Enabled then
+		-- invisible: triggerPromptAtPosition が TP+fire+unsuspend を処理
+		F.triggerPromptAtPosition(targetPrompt, targetPromptPos)
+	else
+		-- 通常: 対象へTP → fire
+		F.doInstantTeleport(char, root, targetPos)
+		task.wait(0.05)
+		if player.Character ~= char then S.isTeleporting=false; return end
+		F.triggerPromptAtPosition(targetPrompt, targetPromptPos)
+		if S.bypassModeEnabled and player.Character == char then
 			F.spinInPlace(root, CONST.BYPASS_SPIN_DURATION, CONST.BYPASS_SPIN_SPEED)
 		end
-		if S.autoReturnEnabled and player.Character == char then
-			task.spawn(function()
-				task.wait(CONST.AUTO_RETURN_DELAY)
-				if player.Character ~= char then S.isTeleporting=false; S.lastTeleportTime=os.clock(); return end
-				F.doInstantTeleport(char, root, originPos)
-				S.isTeleporting = false
-				S.lastTeleportTime = os.clock()
-				F.setStatus("Insta Steal 完了 (Bypass/AutoReturn)", Color3.fromRGB(100,220,120))
-			end)
-		else
-			S.isTeleporting = false
-			S.lastTeleportTime = os.clock()
-			F.setStatus("Insta Steal 完了 (Bypass/Spin)", Color3.fromRGB(100,220,120))
-		end
-		return
 	end
 
-	local function doAutoReturnIfNeeded()
-		if not S.autoReturnEnabled then
-			S.isTeleporting=false
-			S.lastTeleportTime=os.clock()
-			return
-		end
+	-- === ステップ2: Auto TP Back (失敗時のみリトライ) ===
+	if S.autoTPBackEnabled then
 		task.spawn(function()
-			task.wait(CONST.AUTO_RETURN_DELAY)
-			if player.Character~=char then S.isTeleporting=false; S.lastTeleportTime=os.clock(); return end
-			if S.currentMode=="Tween" then
-				F.setStatus("Auto Return (Tween)...",Color3.fromRGB(180,140,255))
-				F.doTweenTeleport(char,root,originPos,S.currentSpeed,function()
-					F.setStatus("Auto Return 完了 (Tween)",Color3.fromRGB(180,140,255))
-					S.isTeleporting=false; S.lastTeleportTime=os.clock()
-				end)
-			else
-				F.setStatus("Auto Return (Instant)...",Color3.fromRGB(180,140,255))
-				F.doInstantTeleport(char,root,originPos)
-				F.setStatus("Auto Return 完了 (Instant)",Color3.fromRGB(180,140,255))
-				S.isTeleporting=false; S.lastTeleportTime=os.clock()
-			end
+			task.wait(CONST.AUTO_TP_BACK_START_DELAY)
+			if not S.autoTPBackEnabled then return end
+			if not targetPrompt or not targetPrompt.Parent or not targetPrompt:IsDescendantOf(workspace) then return end
+			if not targetPrompt.Enabled then return end
+			F.autoTPBackRetry(targetPrompt, CONST.AUTO_TP_BACK_TIMEOUT)
 		end)
 	end
 
-	if S.currentMode=="Instant" then
-		F.doInstantTeleport(char,root,resolvedPos)
-		task.wait(0.05)
-		if player.Character~=char then S.isTeleporting=false; return end
-		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
-		if S.autoTPBackEnabled then
-			task.wait(0.3)
-			if targetPrompt and targetPrompt.Parent and targetPrompt:IsDescendantOf(workspace) and targetPrompt.Enabled then
-				F.autoTPBackRetry(targetPrompt, CONST.AUTO_TP_BACK_TIMEOUT)
-			end
-		end
-		S.isTeleporting=false
-		S.lastTeleportTime=os.clock()
-		F.setStatus("Insta Steal 完了 (Instant)",Color3.fromRGB(100,220,120))
-		doAutoReturnIfNeeded()
-	else
-		F.doTweenTeleport(char,root,resolvedPos,S.currentSpeed,function()
-			if player.Character==char then
-				F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
-				if S.autoTPBackEnabled then
-					task.wait(0.3)
-					if targetPrompt and targetPrompt.Parent and targetPrompt:IsDescendantOf(workspace) and targetPrompt.Enabled then
-						F.autoTPBackRetry(targetPrompt, CONST.AUTO_TP_BACK_TIMEOUT)
-					end
+	-- === ステップ3: Auto Return ===
+	if S.autoReturnEnabled then
+		task.spawn(function()
+			task.wait(CONST.AUTO_RETURN_DELAY)
+			if player.Character ~= char then S.isTeleporting=false; S.lastTeleportTime=os.clock(); return end
+			if S.invisibleEnabled then
+				S.invisibleVirtualPos = originPos
+				task.wait(0.1)
+				S.isTeleporting=false
+				S.lastTeleportTime=os.clock()
+				F.setStatus("Insta Steal 完了", Color3.fromRGB(100,220,120))
+			elseif S.invisV2Enabled then
+				S.invisV2GroundPos = originPos
+				task.wait(0.1)
+				S.isTeleporting=false
+				S.lastTeleportTime=os.clock()
+				F.setStatus("Insta Steal 完了", Color3.fromRGB(100,220,120))
+			else
+				if S.currentMode=="Tween" then
+					F.setStatus("Auto Return (Tween)...",Color3.fromRGB(180,140,255))
+					F.doTweenTeleport(char,root,originPos,S.currentSpeed,function()
+						F.setStatus("Insta Steal 完了 (Tween)",Color3.fromRGB(100,220,120))
+						S.isTeleporting=false; S.lastTeleportTime=os.clock()
+					end)
+				else
+					F.doInstantTeleport(char,root,originPos)
+					S.isTeleporting=false
+					S.lastTeleportTime=os.clock()
+					F.setStatus("Insta Steal 完了 (Instant)",Color3.fromRGB(100,220,120))
 				end
 			end
-			doAutoReturnIfNeeded()
+		end)
+	else
+		task.spawn(function()
+			task.wait(0.1)
+			S.isTeleporting = false
+			S.lastTeleportTime = os.clock()
+			F.setStatus("Insta Steal 完了", Color3.fromRGB(100,220,120))
 		end)
 	end
 end
@@ -4967,6 +5063,11 @@ if UI.antiRagdollBtn then
 		pcall(function() F.setAntiRagdoll(not S.antiRagdollEnabled) end)
 	end)
 end
+if UI.autoBuyFightBtn then
+	UI.autoBuyFightBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.setAutoBuyFight(not S.autoBuyFightEnabled) end)
+	end)
+end
 if UI.optimizerBtn then
 	UI.optimizerBtn.MouseButton1Click:Connect(function() pcall(function() F.cycleOptimizer() end) end)
 end
@@ -4996,6 +5097,8 @@ if UI.resetConfigBtn then
 			S.autoReturnEnabled=CFG.autoReturnEnabled
 			S.autoTPBackEnabled=false
 			SAVED.autoTPBackEnabled=false
+			S.autoBuyFightEnabled=false
+			SAVED.autoBuyFightEnabled=false
 			S.bypassModeEnabled=CFG.bypassModeEnabled or false
 			S.autoStealAllEnabled=false
 			S.autoStealAllActive=false
@@ -5030,7 +5133,7 @@ if UI.resetConfigBtn then
 				UI.targetDisplayLabel.Text="Target: (未選択)"
 				UI.targetDisplayLabel.TextColor3=Color3.fromRGB(180,180,190)
 			end
-			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn","antiRagdollConn","invisV2HeartbeatConn","invisV2JumpConn","invisV2DescConn"}) do
+			for _,connName in ipairs({"noclipConn","infiniteJumpConn","infiniteJumpLoopConn","invisibleHeartbeatConn","invisibleJumpConn","autoGrabConn","unwalkConn","antiRagdollConn","invisV2HeartbeatConn","invisV2JumpConn","invisV2DescConn","autoBuyFightConn"}) do
 				if S[connName] then S[connName]:Disconnect(); S[connName]=nil end
 			end
 			F.unloadInvisibleAnimations()
@@ -5271,6 +5374,7 @@ pcall(function()
 	if S.autoGrabEnabled then task.spawn(function() task.wait(1); F.setAutoGrab(true) end) end
 	if S.unwalkEnabled then task.spawn(function() task.wait(1); F.setUnWalk(true) end) end
 	if S.antiRagdollEnabled then task.spawn(function() task.wait(1); F.setAntiRagdoll(true) end) end
+	if S.autoBuyFightEnabled then task.spawn(function() task.wait(1); F.setAutoBuyFight(true) end) end
 	if S.optimizerLevel and S.optimizerLevel > 0 then
 		task.spawn(function() task.wait(1); F.setOptimizerLevel(S.optimizerLevel) end)
 	end
@@ -5283,6 +5387,7 @@ pcall(function()
 	S.selectedTargetUid = SAVED.selectedTargetUid
 	S.autoReturnEnabled = SAVED.autoReturnEnabled or false
 	S.autoTPBackEnabled = SAVED.autoTPBackEnabled or false
+	S.autoBuyFightEnabled = SAVED.autoBuyFightEnabled or false
 	S.bypassModeEnabled = SAVED.bypassModeEnabled or false
 	S.autoInvisOnStealEnabled = SAVED.autoInvisOnStealEnabled or false
 	S.autoInvisOnStealMode = SAVED.autoInvisOnStealMode or "V1"
@@ -5315,7 +5420,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v2.4 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v2.5 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
