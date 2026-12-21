@@ -1,5 +1,5 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.7
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.8
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
 --  ※ ServerScript 不要 / getconnections はエグゼキュータ専用
 -- ============================================================
@@ -170,7 +170,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v2.7 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v2.8 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.BuilderSansExtraBold
@@ -517,7 +517,7 @@ local perfNote=Instance.new("TextLabel")
 perfNote.Size=UDim2.new(1,0,0,30)
 perfNote.Position=UDim2.new(0,0,0,PERF_TOP+PERF_STEP*2+8)
 perfNote.BackgroundTransparency=1
-perfNote.Text="Optimizer: 全体軽量化\nNo Animation: アニメ停止+固定"
+perfNote.Text="Optimizer: テクスチャ無効化\nNo Animation: 棒立ち固定"
 perfNote.TextColor3=ACCENT2
 perfNote.Font=Enum.Font.GothamSemibold
 perfNote.TextSize=FS_SMALL-1
@@ -901,7 +901,7 @@ M.TP_WALK_SPEED_MAX=TP_WALK_SPEED_MAX
 end -- end PART 1
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 2 : Main Features (P2) - v2.7
+-- PART 2 : Main Features (P2) - v2.8
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P2] start")
@@ -1022,6 +1022,7 @@ local S={
 	detectedTargets={}, isMinimized=false,
 	respawnTPPosition=nil, respawnTPLocked=false, didInitialRespawn=false,
 	unwalkSavedAnimateDisabled={}, unwalkSavedAnimatorEnabled={}, unwalkSavedTrackConn={},
+	unwalkIdleTrack=nil,
 	optActive={texture=false,animation=false,effects=false,motion=false,everything=false},
 	optGen={texture=0,animation=0,effects=0,motion=0,everything=0},
 	optSaved={texture={},animation={},effects={},motion={},everything={}},
@@ -1063,7 +1064,7 @@ local S={
 	lastValidGroundY=nil,
 	invisV2Enabled=SAVED.invisV2Enabled or false,
 	invisV2Distance=10,
-	invisV2Height=60,
+	invisV2Height=20,
 	invisV2GroundPos=nil,
 	invisV2VelY=0,
 	invisV2FaceYaw=0,
@@ -1133,11 +1134,10 @@ local CONST={
 	ANTI_RAGDOLL_RESTORE_DIST=10,
 	TWEEN_ARC_ALTITUDE=250,
 	AUTO_GRAB_STEAL_TIMEOUT=1.5,
-	INVISIBLE_V2_HEIGHT=60,
+	INVISIBLE_V2_HEIGHT=20,
 	INVISIBLE_V2_EYE_LEVEL=1.5,
 	AUTO_TP_BACK_TIMEOUT=3.0,
 	AUTO_TP_BACK_START_DELAY=0.6,
-	INVIS_V2_REFRESH_INTERVAL=10.0,
 }
 
 local F={}
@@ -1281,10 +1281,8 @@ end
 
 function F.updateOptimizerButton()
 	if not UI.optimizerBtn then return end
-	local lv=S.optimizerLevel
-	local txt = lv==1 and "Optimizer: Lv1 (50%)" or (lv==2 and "Optimizer: Lv2 (99%)" or "Optimizer: OFF")
-	UI.optimizerBtn.Text=txt
-	UI.optimizerBtn.BackgroundColor3=(lv>0) and BTN_ON or BTN_OFF
+	UI.optimizerBtn.Text = S.optimizerEnabled and "Optimizer: ON" or "Optimizer: OFF"
+	UI.optimizerBtn.BackgroundColor3 = S.optimizerEnabled and BTN_ON or BTN_OFF
 end
 
 function F.updateTogglesLayout()
@@ -1671,19 +1669,6 @@ function F.optDeactivateFeature(f)
 		end
 	end
 end
-function F.applyOptimizerLevel(level)
-	local want={
-		texture   = level >= 1,
-		animation = false,
-		effects   = level >= 2,
-		motion    = level >= 2,
-		everything = false,
-	}
-	for _,f in ipairs({"texture","animation","effects","motion","everything"}) do
-		if want[f] and not S.optActive[f] then F.optActivateFeature(f)
-		elseif not want[f] and S.optActive[f] then F.optDeactivateFeature(f) end
-	end
-end
 function F.optOnAdded(inst)
 	if F.isGhostInstance(inst) then return end
 	if F.optIsPlayerCharacter(inst) then return end
@@ -1699,26 +1684,27 @@ function F.optOnAdded(inst)
 		end
 	end
 end
-function F.setOptimizerLevel(level)
-	S.optimizerLevel=level
-	S.optimizerEnabled=(level>0)
-	if S.optDescConn then S.optDescConn:Disconnect();S.optDescConn=nil end
-	if S.optLightingConn then S.optLightingConn:Disconnect();S.optLightingConn=nil end
-	if level>0 then
-		F.applyOptimizerLevel(level)
-		S.optDescConn=workspace.DescendantAdded:Connect(F.optOnAdded)
-		S.optLightingConn=Lighting.DescendantAdded:Connect(F.optOnAdded)
-		F.setStatus(("Optimizer Lv%d ON"):format(level),Color3.fromRGB(100,200,100))
+
+-- ★ Optimizer: シンプルON/OFF (テクスチャ無効化のみ)
+function F.setOptimizer(enabled)
+	S.optimizerEnabled = enabled
+	S.optimizerLevel = enabled and 1 or 0
+	if S.optDescConn then S.optDescConn:Disconnect(); S.optDescConn=nil end
+	if S.optLightingConn then S.optLightingConn:Disconnect(); S.optLightingConn=nil end
+	if enabled then
+		F.optActivateFeature("texture")
+		S.optDescConn = workspace.DescendantAdded:Connect(F.optOnAdded)
+		S.optLightingConn = Lighting.DescendantAdded:Connect(F.optOnAdded)
+		F.setStatus("Optimizer ON (テクスチャ無効化)", Color3.fromRGB(100,200,100))
 	else
-		F.applyOptimizerLevel(0)
-		F.setStatus("Optimizer OFF",Color3.fromRGB(180,180,190))
+		F.optDeactivateFeature("texture")
+		F.setStatus("Optimizer OFF", Color3.fromRGB(180,180,190))
 	end
 	F.updateOptimizerButton()
 	F.persistConfig()
 end
-function F.cycleOptimizer() F.setOptimizerLevel((S.optimizerLevel+1)%3) end
 
--- ===== No Animation =====
+-- ===== No Animation (棒立ち固定) =====
 function F.applyUnWalkNow()
 	local char=player.Character
 	if not char then return end
@@ -1727,23 +1713,50 @@ function F.applyUnWalkNow()
 	local animate=char:FindFirstChild("Animate")
 	if animate and animate:IsA("BaseScript") then
 		if S.unwalkSavedAnimateDisabled[animate]==nil then S.unwalkSavedAnimateDisabled[animate]=animate.Disabled end
-		animate.Disabled=true
 	end
 	local animator=humanoid:FindFirstChildOfClass("Animator")
-	if animator then
-		if S.unwalkSavedAnimatorEnabled[animator]==nil then S.unwalkSavedAnimatorEnabled[animator]=animator.Enabled end
-		pcall(function()
-			for _,track in ipairs(animator:GetPlayingAnimationTracks()) do
-				track:Stop(0)
+	if not animator then return end
+	if S.unwalkSavedAnimatorEnabled[animator]==nil then S.unwalkSavedAnimatorEnabled[animator]=animator.Enabled end
+	pcall(function()
+		for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop(0) end
+	end)
+	if S.unwalkIdleTrack then
+		pcall(function() S.unwalkIdleTrack:Stop(0); S.unwalkIdleTrack:Destroy() end)
+		S.unwalkIdleTrack=nil
+	end
+	if animate then
+		local idleAnim=nil
+		local idle=animate:FindFirstChild("idle")
+		if idle then
+			if idle:IsA("Animation") then idleAnim=idle
+			else
+				for _,d in ipairs(idle:GetDescendants()) do
+					if d:IsA("Animation") then idleAnim=d; break end
+				end
 			end
-		end)
-		animator.Enabled=false
-		if S.unwalkSavedTrackConn[animator]==nil then
-			S.unwalkSavedTrackConn[animator]=animator.AnimationPlayed:Connect(function(track)
-				if not S.unwalkEnabled then return end
-				pcall(function() track:Stop(0) end)
-			end)
 		end
+		if not idleAnim then
+			for _,d in ipairs(animate:GetDescendants()) do
+				if d:IsA("Animation") and (d.Name:lower():find("idle")) then idleAnim=d; break end
+			end
+		end
+		if idleAnim then
+			local ok,track=pcall(function() return animator:LoadAnimation(idleAnim) end)
+			if ok and track then
+				track.Priority=Enum.AnimationPriority.Idle
+				track.Looped=true
+				S.unwalkIdleTrack=track
+				pcall(function() track:Play(0) end)
+			end
+		end
+	end
+	if animate and animate:IsA("BaseScript") then animate.Disabled=true end
+	if S.unwalkSavedTrackConn[animator]==nil then
+		S.unwalkSavedTrackConn[animator]=animator.AnimationPlayed:Connect(function(track)
+			if not S.unwalkEnabled then return end
+			if track==S.unwalkIdleTrack then return end
+			pcall(function() track:Stop(0) end)
+		end)
 	end
 end
 function F.restoreUnWalkNow()
@@ -1767,6 +1780,10 @@ function F.restoreUnWalkNow()
 			S.unwalkSavedAnimatorEnabled[animator]=nil
 		end
 	end
+	if S.unwalkIdleTrack then
+		pcall(function() S.unwalkIdleTrack:Stop(0); S.unwalkIdleTrack:Destroy() end)
+		S.unwalkIdleTrack=nil
+	end
 end
 function F.setUnWalk(enabled)
 	S.unwalkEnabled=enabled
@@ -1788,16 +1805,19 @@ function F.setUnWalk(enabled)
 			end
 			local animator=humanoid:FindFirstChildOfClass("Animator")
 			if animator then
-				if animator.Enabled then
-					animator.Enabled=false
-					if S.unwalkSavedAnimatorEnabled[animator]==nil then S.unwalkSavedAnimatorEnabled[animator]=true end
+				if S.unwalkIdleTrack then
+					if not S.unwalkIdleTrack.IsPlaying then
+						pcall(function() S.unwalkIdleTrack:Play(0) end)
+					end
 				end
-				pcall(function()
-					for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop(0) end
-				end)
+				for _,track in ipairs(animator:GetPlayingAnimationTracks()) do
+					if track ~= S.unwalkIdleTrack then
+						pcall(function() track:Stop(0) end)
+					end
+				end
 			end
 		end)
-		F.setStatus("No Animation ON (アニメ固定)",Color3.fromRGB(0,220,255))
+		F.setStatus("No Animation ON (棒立ち固定)",Color3.fromRGB(0,220,255))
 	else
 		F.restoreUnWalkNow()
 		F.setStatus("No Animation OFF",Color3.fromRGB(180,180,190))
@@ -2447,7 +2467,6 @@ function F.updateInvisibleMovement(humanoid, dt)
 	return isMoving
 end
 
--- ★ 基地接近で常に解除 (isStealingチェック削除)
 function F.checkInvisibleAutoDisable()
 	if not S.invisibleEnabled then return end
 	if S.isTeleporting then return end
@@ -2464,7 +2483,6 @@ function F.checkInvisibleAutoDisable()
 	end
 end
 
--- ★ 基地接近で常に解除 (isStealingチェック削除)
 function F.checkInvisV2AutoDisable()
 	if not S.invisV2Enabled then return end
 	if S.isTeleporting then return end
@@ -2875,22 +2893,6 @@ function F.startInvisV2Loop()
 			return
 		end
 
-		-- ★ 10秒ごとに一瞬解除→再オン
-		local refreshNow = os.clock()
-		if (S.invisV2RefreshTime or 0) > 0 and (refreshNow - S.invisV2RefreshTime) >= CONST.INVIS_V2_REFRESH_INTERVAL then
-			S.invisV2RefreshTime = refreshNow
-			task.spawn(function()
-				if not S.invisV2Enabled then return end
-				if S.isTeleporting or S.bypassInProgress or S.invisV2Suspend then return end
-				F.setInvisibleV2(false)
-				task.wait(0.05)
-				if not S.invisV2Enabled then
-					F.setInvisibleV2(true)
-				end
-			end)
-			return
-		end
-
 		if S.isTeleporting then return end
 		if S.bypassInProgress then return end
 
@@ -2939,7 +2941,6 @@ function F.setInvisibleV2(enabled)
 	if enabled then
 		S.invisV2AutoDisabled = false
 		S.invisV2LastCheck = 0
-		S.invisV2RefreshTime = os.clock()
 		S.invisV2Suspend = false
 		S.invisV2SuspendPos = nil
 		S.invisV2SuspendCamOffset = nil
@@ -3432,7 +3433,6 @@ function F.walkBackHold(root, originPos, holdTime)
 	root.AssemblyAngularVelocity = Vector3.zero
 end
 
--- ★ Auto TP Back リトライ
 function F.autoTPBackRetry(prompt, maxTime)
 	if not S.autoTPBackEnabled then return false end
 	if not prompt or not prompt.Parent then return false end
@@ -3964,7 +3964,6 @@ function F.itsbFirePrompt(prompt)
 	return true
 end
 
--- ★ Auto Grab (TPなし: 近づいて射程内で8連射のみ)
 function F.itsbAttemptSteal(data)
 	if S.itsbIsStealing then return false end
 	S.itsbIsStealing = true
@@ -4084,34 +4083,7 @@ function F.setAutoGrab(enabled)
 	end
 end
 
--- ===== Auto Buy Fight (追尾継続版) =====
-function F.getAllPurchasePrompts()
-	local list = {}
-	local seen = {}
-	local function scan(root)
-		for _, desc in ipairs(root:GetDescendants()) do
-			if desc:IsA("ProximityPrompt") and desc.Enabled then
-				local at = (desc.ActionText or ""):lower()
-				if at:find("purchase") or at:find("buy") or at:find("fight") then
-					local part = F.getPromptPart(desc)
-					if part and not seen[desc] then
-						seen[desc] = true
-						table.insert(list, {prompt = desc, part = part, pos = part.Position})
-					end
-				end
-			end
-		end
-	end
-	local plotsFolder = workspace:FindFirstChild("Plots")
-	if plotsFolder then
-		scan(plotsFolder)
-	end
-	if #list == 0 then
-		scan(workspace)
-	end
-	return list
-end
-
+-- ===== Auto Buy Fight (tween追尾版) =====
 function F.getPurchasePromptsInModel(model)
 	local list = {}
 	if not model or not model.Parent then return list end
@@ -4158,92 +4130,80 @@ function F.setupAutoBuyFightHook()
 	if ok then S.autoBuyFightTriggerConn = conn end
 end
 
--- ★ ロック対象が消えるまで追尾継続
-function F.runAutoBuyFight()
-	if not S.autoBuyFightEnabled then return end
-	if S.isTeleporting then return end
-	if S.bypassInProgress then return end
-	if S.autoStealAllActive or S.autoStealAllEnabled then return end
-	if S.autoGrabStealActive then return end
+function F.startAutoBuyFightFollow()
+	if S.autoBuyFightConn then S.autoBuyFightConn:Disconnect(); S.autoBuyFightConn = nil end
+	local lastFire = 0
+	S.autoBuyFightConn = RunService.Heartbeat:Connect(function(dt)
+		if not S.autoBuyFightEnabled then return end
+		if not S.autoBuyFightLockedModel then return end
+		if S.isTeleporting or S.bypassInProgress then return end
 
-	if not S.autoBuyFightLockedModel then return end
-
-	-- モデルが完全に消えたら追尾終了
-	if not S.autoBuyFightLockedModel.Parent then
-		S.autoBuyFightLockedModel = nil
-		S.autoBuyFightLockedName = nil
-		F.setStatus("Auto Buy Fight: 購入対象が消滅 → 追尾終了", Color3.fromRGB(180,180,180))
-		return
-	end
-
-	local isInWorkspace = false
-	pcall(function()
-		isInWorkspace = S.autoBuyFightLockedModel:IsDescendantOf(workspace)
-	end)
-	if not isInWorkspace then
-		S.autoBuyFightLockedModel = nil
-		S.autoBuyFightLockedName = nil
-		F.setStatus("Auto Buy Fight: 購入対象がworkspace外 → 追尾終了", Color3.fromRGB(180,180,180))
-		return
-	end
-
-	local model = S.autoBuyFightLockedModel
-	local prompts = F.getPurchasePromptsInModel(model)
-
-	local char = player.Character
-	if not char then return end
-	local root = char:FindFirstChild("HumanoidRootPart")
-	if not root then return end
-
-	if #prompts > 0 then
-		for _, item in ipairs(prompts) do
-			if not S.autoBuyFightEnabled then return end
-			if not S.autoBuyFightLockedModel then return end
-			if not item.prompt.Parent or not item.prompt.Enabled then continue end
-
-			local part = F.getPromptPart(item.prompt)
-			if not part then continue end
-
-			local dist = (root.Position - part.Position).Magnitude
-			if dist > 8 then
-				local resolved = F.resolveTargetPosition(part.Position)
-				S.isTeleporting = true
-				F.doInstantTeleport(char, root, resolved)
-				task.wait(0.05)
-				S.isTeleporting = false
-				if player.Character ~= char then return end
-				root = char:FindFirstChild("HumanoidRootPart")
-				if not root then return end
-			end
-
-			S.autoBuyFightFiring = true
-			F.triggerPrompt(item.prompt)
-			task.wait(0.1)
-			S.autoBuyFightFiring = false
-
-			if not S.autoBuyFightEnabled then return end
+		local model = S.autoBuyFightLockedModel
+		if not model.Parent then
+			S.autoBuyFightLockedModel = nil
+			S.autoBuyFightLockedName = nil
+			F.setStatus("Auto Buy Fight: 購入対象が消滅 → 追尾終了", Color3.fromRGB(180,180,180))
+			return
 		end
-	else
-		-- プロンプトが一時的に無くてもモデルが存在する限り追尾
-		local modelPos = nil
+		local isInWorkspace = false
+		pcall(function() isInWorkspace = model:IsDescendantOf(workspace) end)
+		if not isInWorkspace then
+			S.autoBuyFightLockedModel = nil
+			S.autoBuyFightLockedName = nil
+			F.setStatus("Auto Buy Fight: 購入対象がworkspace外 → 追尾終了", Color3.fromRGB(180,180,180))
+			return
+		end
+
+		local targetPos = nil
 		local base = model:FindFirstChild("Base")
 		if base and base:IsA("BasePart") then
-			modelPos = base.Position
+			targetPos = base.Position
 		else
 			local ok, pivot = pcall(function() return model:GetPivot().Position end)
-			if ok and pivot then modelPos = pivot end
+			if ok and pivot then targetPos = pivot end
 		end
-		if modelPos then
-			local dist = (root.Position - modelPos).Magnitude
-			if dist > 10 then
-				local resolved = F.resolveTargetPosition(modelPos)
-				S.isTeleporting = true
-				F.doInstantTeleport(char, root, resolved)
-				task.wait(0.05)
-				S.isTeleporting = false
+		if not targetPos then return end
+
+		local char = player.Character
+		if not char then return end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not root then return end
+
+		local dist = (targetPos - root.Position).Magnitude
+		if dist > 60 then
+			F.doInstantTeleport(char, root, F.resolveTargetPosition(targetPos))
+		elseif dist > 2 then
+			-- ★ ブレインロットの位置へスムーズ追従 (tween)
+			local alpha = math.clamp(dt * 6, 0, 1)
+			local newPos = root.Position:Lerp(targetPos, alpha)
+			local lookDir = root.CFrame.LookVector
+			root.CFrame = CFrame.new(newPos, newPos + lookDir)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
+
+		local now = os.clock()
+		if now - lastFire > 0.2 then
+			local prompts = F.getPurchasePromptsInModel(model)
+			for _, item in ipairs(prompts) do
+				if S.autoBuyFightEnabled and S.autoBuyFightLockedModel then
+					if item.prompt.Parent and item.prompt.Enabled then
+						local part = F.getPromptPart(item.prompt)
+						if part then
+							local d = (root.Position - part.Position).Magnitude
+							if d <= 8 then
+								S.autoBuyFightFiring = true
+								F.triggerPrompt(item.prompt)
+								S.autoBuyFightFiring = false
+								lastFire = now
+								break
+							end
+						end
+					end
+				end
 			end
 		end
-	end
+	end)
 end
 
 function F.setAutoBuyFight(enabled)
@@ -4261,14 +4221,7 @@ function F.setAutoBuyFight(enabled)
 		S.autoBuyFightLockedModel = nil
 		S.autoBuyFightLockedName = nil
 		F.setupAutoBuyFightHook()
-		S.autoBuyFightConn = RunService.Heartbeat:Connect(function()
-			if not S.autoBuyFightEnabled then return end
-			if S.isTeleporting or S.bypassInProgress then return end
-			local now = os.clock()
-			if now - (S.autoBuyFightLastCheck or 0) < 0.1 then return end
-			S.autoBuyFightLastCheck = now
-			task.spawn(F.runAutoBuyFight)
-		end)
+		F.startAutoBuyFightFollow()
 		F.setStatus("Auto Buy Fight ON (手動購入待ち)", Color3.fromRGB(255, 150, 100))
 	else
 		S.autoBuyFightLockedModel = nil
@@ -4632,7 +4585,6 @@ function F.doTweenTeleport(char,root,targetPos,speed,onComplete)
 	S.activeConn = conn
 end
 
--- ★ Insta Steal: リスポーン位置へTP + Auto Return対応
 function F.instantSteal()
 	local char=player.Character
 	if not char then F.setStatus("キャラクターが見つかりません",Color3.fromRGB(255,100,100)); return end
@@ -4714,7 +4666,6 @@ function F.instantSteal()
 	end
 end
 
--- ★ Bypass Forward TP: 1.5秒静止方式
 function F.forwardTeleport()
 	local now=os.clock()
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
@@ -5006,7 +4957,9 @@ if UI.autoBuyFightBtn then
 	end)
 end
 if UI.optimizerBtn then
-	UI.optimizerBtn.MouseButton1Click:Connect(function() pcall(function() F.cycleOptimizer() end) end)
+	UI.optimizerBtn.MouseButton1Click:Connect(function()
+		pcall(function() F.setOptimizer(not S.optimizerEnabled) end)
+	end)
 end
 if UI.unwalkBtn then
 	UI.unwalkBtn.MouseButton1Click:Connect(function() pcall(function() F.setUnWalk(not S.unwalkEnabled) end) end)
@@ -5050,6 +5003,7 @@ if UI.resetConfigBtn then
 			S.antiRagdollEnabled=false
 			S.autoInvisOnStealEnabled=false
 			S.autoInvisOnStealMode="V1"
+			S.optimizerEnabled=false
 			S.optimizerLevel=0
 			S.currentWalkSpeed=CFG.currentWalkSpeed
 			S.currentGrabRadius=CFG.currentGrabRadius
@@ -5063,7 +5017,7 @@ if UI.resetConfigBtn then
 			CONST.AUTO_RETURN_DELAY=CFG.AUTO_RETURN_DELAY
 			SAVED.INSTANT_HOLD_TIME=CFG.INSTANT_HOLD_TIME
 			SAVED.AUTO_RETURN_DELAY=CFG.AUTO_RETURN_DELAY
-			F.setOptimizerLevel(0)
+			F.setOptimizer(false)
 			F.updateModeButtons(); F.refreshToggles()
 			F.updateTweenSliderUI(S.currentSpeed)
 			F.updateWsSliderUI(S.currentWalkSpeed)
@@ -5317,9 +5271,7 @@ pcall(function()
 	if S.unwalkEnabled then task.spawn(function() task.wait(1); F.setUnWalk(true) end) end
 	if S.antiRagdollEnabled then task.spawn(function() task.wait(1); F.setAntiRagdoll(true) end) end
 	if S.autoBuyFightEnabled then task.spawn(function() task.wait(1); F.setAutoBuyFight(true) end) end
-	if S.optimizerLevel and S.optimizerLevel > 0 then
-		task.spawn(function() task.wait(1); F.setOptimizerLevel(S.optimizerLevel) end)
-	end
+	if S.optimizerEnabled then task.spawn(function() task.wait(1); F.setOptimizer(true) end) end
 
 	S.currentSpeed = SAVED.currentSpeed or 200
 	S.currentWalkSpeed = SAVED.currentWalkSpeed or 30
@@ -5335,6 +5287,8 @@ pcall(function()
 	S.autoInvisOnStealMode = SAVED.autoInvisOnStealMode or "V1"
 	S.invisibleMode = SAVED.invisibleMode or "V1"
 	S.invisV2Enabled = SAVED.invisV2Enabled or false
+	S.optimizerEnabled = SAVED.optimizerEnabled or false
+	S.optimizerLevel = SAVED.optimizerLevel or 0
 
 	F.updateModeButtons(); F.refreshToggles()
 	F.updateTweenSliderUI(S.currentSpeed)
@@ -5362,7 +5316,7 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v2.7 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v2.8 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
