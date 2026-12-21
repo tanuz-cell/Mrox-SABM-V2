@@ -1,11 +1,12 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.1
---  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.2
+か--  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
+--  ※ ServerScript 不要 / getconnections はエグゼキュータ専用
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 1 : UI Setup (P1)
+-- PART 1 : UI Setup (P1) - v2.1 から変更なし
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 local Players=game:GetService("Players")
@@ -166,7 +167,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v2.1 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v2.2 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.BuilderSansExtraBold
@@ -891,7 +892,7 @@ M.TP_WALK_SPEED_MAX=TP_WALK_SPEED_MAX
 end -- end PART 1
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 2 : Main Features (P2)
+-- PART 2 : Main Features (P2) - v2.2
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P2] start")
@@ -1040,7 +1041,7 @@ local S={
 	lastValidGroundY=nil,
 	invisV2Enabled=SAVED.invisV2Enabled or false,
 	invisV2Distance=10,
-	invisV2Height=120,
+	invisV2Height=60,
 	invisV2GroundPos=nil,
 	invisV2VelY=0,
 	invisV2FaceYaw=0,
@@ -1093,14 +1094,20 @@ local CONST={
 	BYPASS_SPIN_DURATION=1.2,
 	BYPASS_SPIN_SPEED=2,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
-	BYPASS_FORWARD_CHAIN_STEP=3,
+	-- ★ Bypass Forward TP 連鎖設定 (studsの間隔を広げた)
+	BYPASS_FORWARD_CHAIN_STEP=8,
 	BYPASS_FORWARD_CHAIN_COUNT=3,
 	BYPASS_FORWARD_CHAIN_INTERVAL=0.05,
+	-- ★ Half Hold 方式 (参考コードから)
+	HALF_HOLD_MIN=1.3,
+	HALF_HOLD_MAX=2.6,
+	HALF_ENTRY_DELAY=0.3,
+	HALF_FIRE_RANGE=10,
 	ANTI_RAGDOLL_HIGH_SPEED=100,
 	ANTI_RAGDOLL_RESTORE_DIST=10,
 	TWEEN_ARC_ALTITUDE=250,
 	AUTO_GRAB_STEAL_TIMEOUT=1.5,
-	INVISIBLE_V2_HEIGHT=120,
+	INVISIBLE_V2_HEIGHT=60,
 	INVISIBLE_V2_EYE_LEVEL=1.5,
 }
 
@@ -1219,7 +1226,6 @@ function F.updateToggle(btn,label,enabled)
 	btn.BackgroundColor3=enabled and BTN_ON or BTN_OFF
 end
 
--- ★ Invisible: シンプルな ON/OFF 表示 (mode は別ボタン)
 function F.updateInvisibleButton()
 	if not UI.invisibleBtn then return end
 	local active = S.invisibleEnabled or S.invisV2Enabled
@@ -1227,7 +1233,6 @@ function F.updateInvisibleButton()
 	UI.invisibleBtn.BackgroundColor3 = active and BTN_ON or BTN_OFF
 end
 
--- ★ Invisible Mode: V1/V2 選択ボタン (Invisible ON 時のみ表示)
 function F.updateInvisibleModeButton()
 	if not UI.invisibleModeBtn then return end
 	UI.invisibleModeBtn.Text = "Mode: " .. S.invisibleMode
@@ -1236,7 +1241,6 @@ function F.updateInvisibleModeButton()
 	UI.invisibleModeBtn.Visible = active
 end
 
--- ★ Auto Invis Mode: V1/V2 選択ボタン (Auto Invis ON 時のみ表示)
 function F.updateAutoInvisModeButton()
 	if not UI.autoInvisOnStealModeBtn then return end
 	UI.autoInvisOnStealModeBtn.Text = "Mode: " .. S.autoInvisOnStealMode
@@ -1252,7 +1256,6 @@ function F.updateOptimizerButton()
 	UI.optimizerBtn.BackgroundColor3=(lv>0) and BTN_ON or BTN_OFF
 end
 
--- ★ Toggles タブの動的レイアウト
 function F.updateTogglesLayout()
 	if not UI.togglePage then return end
 	local y = 2
@@ -1294,7 +1297,6 @@ function F.updateTogglesLayout()
 	if UI.resetConfigBtn then UI.resetConfigBtn.Position = UDim2.new(0, 0, 0, bottomButtonsY + step) end
 end
 
--- ★ Steal タブの動的レイアウト
 function F.updateStealLayout()
 	if not UI.stealPage then return end
 	local y = 28
@@ -3177,6 +3179,128 @@ function F.triggerPrompt(prompt)
 	end)
 end
 
+-- ★ 参考コードから取得: Half Hold 方式の steal 実行
+function F.executeHalfHoldSteal(prompt, promptPos)
+	if not prompt or not prompt.Parent then return false end
+	if not prompt:IsDescendantOf(workspace) then return false end
+
+	local char = player.Character
+	if not char then return false end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return false end
+
+	-- 1. getconnections で hold / trigger の関数を事前取得
+	local holdFns = {}
+	local triggerFns = {}
+	pcall(function()
+		if type(getconnections) == "function" then
+			local conns = getconnections(prompt.PromptButtonHoldBegan)
+			if conns then
+				for _, c in ipairs(conns) do
+					if c.Function then table.insert(holdFns, c.Function) end
+				end
+			end
+			local trigConns = getconnections(prompt.Triggered)
+			if trigConns then
+				for _, c in ipairs(trigConns) do
+					if c.Function then table.insert(triggerFns, c.Function) end
+				end
+			end
+		end
+	end)
+
+	local hasGetConns = (#holdFns > 0 or #triggerFns > 0)
+
+	-- 2. 位置を保存して suspended 状態を管理
+	local savedPos = root.Position
+	local savedLook = root.CFrame.LookVector
+
+	local suspendedInvis = false
+	local suspendedV2 = false
+
+	if S.invisibleEnabled and not S.invisibleSuspend then
+		S.invisibleSuspend = true
+		S.invisibleSurfacePos = promptPos
+		suspendedInvis = true
+	end
+	if S.invisV2Enabled and not S.invisV2Suspend then
+		S.invisV2Suspend = true
+		S.invisV2SuspendPos = promptPos
+		suspendedV2 = true
+	end
+
+	-- 3. プロンプト位置へテレポート (promptPos は part.Position と一致)
+	root.CFrame = CFrame.new(promptPos, promptPos + savedLook)
+	root.AssemblyLinearVelocity = Vector3.zero
+	root.AssemblyAngularVelocity = Vector3.zero
+
+	task.wait(0.03)
+
+	-- 4. 無効化チェック
+	if not prompt.Parent then
+		root.CFrame = CFrame.new(savedPos, savedPos + savedLook)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+		if suspendedInvis then S.invisibleSuspend=false; S.invisibleSurfacePos=nil end
+		if suspendedV2 then S.invisV2Suspend=false; S.invisV2SuspendPos=nil end
+		return false
+	end
+
+	-- 5. Half Hold 実行 (または fallback)
+	local success = false
+	if hasGetConns then
+		-- (a) hold begin の発火
+		for _, fn in ipairs(holdFns) do
+			task.spawn(fn)
+		end
+
+		-- (b) HalfHoldMin 待機
+		task.wait(CONST.HALF_HOLD_MIN)
+
+		-- (c) 距離チェック + Triggered 発火
+		if prompt.Parent and player.Character == char then
+			local part = F.getPromptPart(prompt)
+			local inRange = true
+			if part then
+				inRange = (root.Position - part.Position).Magnitude <= CONST.HALF_FIRE_RANGE
+			end
+			if inRange then
+				for _, fn in ipairs(triggerFns) do
+					task.spawn(fn)
+				end
+				success = true
+			end
+		end
+
+		-- (d) 発火後、少し待ってフィードバック
+		task.wait(CONST.HALF_ENTRY_DELAY)
+	else
+		-- getconnections が無い場合は通常 fireproximityprompt にフォールバック
+		F.triggerPrompt(prompt)
+		task.wait(0.1)
+		success = true
+	end
+
+	-- 6. 元の位置へ戻す
+	if root and root.Parent then
+		root.CFrame = CFrame.new(savedPos, savedPos + savedLook)
+		root.AssemblyLinearVelocity = Vector3.zero
+		root.AssemblyAngularVelocity = Vector3.zero
+	end
+
+	-- 7. suspend を解除
+	if suspendedInvis then
+		S.invisibleSuspend = false
+		S.invisibleSurfacePos = nil
+	end
+	if suspendedV2 then
+		S.invisV2Suspend = false
+		S.invisV2SuspendPos = nil
+	end
+
+	return success
+end
+
 function F.triggerPromptAtPosition(prompt, surfacePos)
 	if not prompt or not prompt.Parent then return end
 	if not prompt:IsDescendantOf(workspace) then return end
@@ -3776,7 +3900,7 @@ function F.setAutoStealAll(enabled)
 	end
 end
 
--- ===== Auto Grab =====
+-- ★ Auto Grab: 参考コードベース (Half Hold 方式)
 function F.autoGrabClearState()
 	S.autoGrabStealActive=false
 	S.autoGrabCurrentPrompt=nil
@@ -3835,17 +3959,17 @@ function F.runAutoGrab()
 				S.autoGrabBeforePos = beforePos
 				S.autoGrabStealStartTime = os.clock()
 
-				F.triggerPromptAtPosition(prompt, promptPos)
+				-- ★ Half Hold 方式で実行
+				F.executeHalfHoldSteal(prompt, promptPos)
 
 				F.setStatus(("AutoGrab[%s]: Steal (%.1f studs)"):format(modeText, promptDist),Color3.fromRGB(100,220,120))
 
+				-- 検出ループ (steal 成功したか監視)
 				local startTime = os.clock()
-				local detected = false
 				while os.clock() - startTime < CONST.AUTO_GRAB_STEAL_TIMEOUT do
 					if not S.autoGrabEnabled then break end
 					if S.autoGrabCurrentPrompt ~= prompt then break end
 					if F.detectStolen(prompt, part, beforeEnabled, beforePos) then
-						detected = true
 						break
 					end
 					RunService.Heartbeat:Wait()
@@ -4357,7 +4481,7 @@ function F.instantSteal()
 	end
 end
 
--- ★ Bypass Forward TP: (tp → -3 → tp → -3) × 3回 の高速振動
+-- ★ Bypass Forward TP: (tp → target → -8 → target → -8) × 3回の高速振動
 function F.forwardTeleport()
 	local now=os.clock()
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
@@ -4387,14 +4511,14 @@ function F.forwardTeleport()
 		local savedForward = forward
 		local backPos = targetPos - savedForward * CONST.BYPASS_FORWARD_CHAIN_STEP
 		
-		-- 初回 TP (フル instant)
+		-- 初回 TP
 		F.doInstantTeleport(char, root, targetPos)
 		F.setStatus(("Forward TP (Bypass): %.0f studs"):format(FORWARD_TP_DISTANCE), Color3.fromRGB(0,180,255))
 		
-		-- 高速振動: (target → back-3 → target → back-3) × 3回
+		-- 高速振動: (target → back → target → back) × 3回
 		task.spawn(function()
 			for i=1, CONST.BYPASS_FORWARD_CHAIN_COUNT do
-				-- Step 1: target へ再度 TP
+				-- target へ
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
@@ -4405,7 +4529,7 @@ function F.forwardTeleport()
 				curRoot.AssemblyLinearVelocity = Vector3.zero
 				curRoot.AssemblyAngularVelocity = Vector3.zero
 				
-				-- Step 2: 3 studs back
+				-- backPos (8 studs back)
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
@@ -4416,7 +4540,7 @@ function F.forwardTeleport()
 				curRoot.AssemblyLinearVelocity = Vector3.zero
 				curRoot.AssemblyAngularVelocity = Vector3.zero
 				
-				-- Step 3: target へ
+				-- target へ
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
@@ -4427,7 +4551,7 @@ function F.forwardTeleport()
 				curRoot.AssemblyLinearVelocity = Vector3.zero
 				curRoot.AssemblyAngularVelocity = Vector3.zero
 				
-				-- Step 4: 3 studs back 再度
+				-- backPos 再度
 				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
 				if player.Character ~= char then S.isTeleporting = false; return end
 				if not S.bypassModeEnabled then S.isTeleporting = false; return end
@@ -4629,7 +4753,6 @@ if UI.infiniteJumpBtn then
 		end)
 	end)
 end
--- ★ Invisible: ON/OFF トグル (mode は別ボタン)
 if UI.invisibleBtn then
 	UI.invisibleBtn.MouseButton1Click:Connect(function()
 		pcall(function()
@@ -4646,7 +4769,6 @@ if UI.invisibleBtn then
 		end)
 	end)
 end
--- ★ Invisible Mode: V1/V2 切替
 if UI.invisibleModeBtn then
 	UI.invisibleModeBtn.MouseButton1Click:Connect(function()
 		pcall(function()
@@ -5015,14 +5137,14 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v2.1 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v2.2 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
 end -- end PART 2
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 3 : Lagger + Semi TP Walk
+-- PART 3 : Lagger + Semi TP Walk - v2.1 から変更なし
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P3] start")
