@@ -1,12 +1,12 @@
 -- ============================================================
---  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.3
+--  Mrox SABM script (Full Combined: P1 + P2 + P3) - v2.4
 --  配置: StarterPlayer > StarterPlayerScripts  (LocalScript 1つ)
 --  ※ ServerScript 不要 / getconnections はエグゼキュータ専用
 -- ============================================================
 print("[Mrox] FULL SCRIPT START")
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 1 : UI Setup (P1) - v2.1 から変更なし
+-- PART 1 : UI Setup (P1)
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 local Players=game:GetService("Players")
@@ -69,6 +69,7 @@ local DEFAULT_CONFIG={
 	lagSwitchEnabled=false,lagStrength=16000,lagMethod="Packet",
 	semiTPWalkEnabled=false,semiTPWalkSpeed=50,
 	invisV2Enabled=false,
+	autoTPBackEnabled=false,
 }
 
 local function loadConfig():{[string]:any}
@@ -167,7 +168,7 @@ local titleLabel=Instance.new("TextLabel")
 titleLabel.Size=UDim2.new(1,-50,1,0)
 titleLabel.Position=UDim2.new(0,10,0,0)
 titleLabel.BackgroundTransparency=1
-titleLabel.Text=("Mrox SABM v2.3 [%s]"):format(DEVICE_TYPE)
+titleLabel.Text=("Mrox SABM v2.4 [%s]"):format(DEVICE_TYPE)
 titleLabel.TextColor3=Color3.new(1,1,1)
 titleLabel.TextXAlignment=Enum.TextXAlignment.Left
 titleLabel.Font=Enum.Font.BuilderSansExtraBold
@@ -476,8 +477,10 @@ autoInvisOnStealBtn.ZIndex=5
 local autoInvisOnStealModeBtn=makeButton(stealPage,"Mode: V1",0,28+(BH+GAP)*3,BW,BH,OPTION_COLOR,true)
 autoInvisOnStealModeBtn.ZIndex=5
 autoInvisOnStealModeBtn.Visible=false
+local autoTPBackBtn=makeButton(stealPage,"Auto TP Back: OFF",0,28+(BH+GAP)*4,BW,BH,BTN_OFF_COLOR,true)
+autoTPBackBtn.ZIndex=5
 
-local tweenSliderY=28+(BH+GAP)*4+8
+local tweenSliderY=28+(BH+GAP)*5+8
 local tweenSlider=makeSlider(stealPage,tweenSliderY,("Tween Speed: %d"):format(SAVED_CONFIG.currentSpeed or 200),SAVED_CONFIG.currentSpeed or 200)
 
 local togglePage=tabPages["Toggles"]
@@ -506,12 +509,12 @@ local perfPage=tabPages["Perf"]
 local PERF_TOP=2
 local PERF_STEP=BH+GAP
 local optimizerBtn=makeButton(perfPage,"Optimizer: OFF",0,PERF_TOP+PERF_STEP*0,BW,BH,BTN_OFF_COLOR,true)
-local unwalkBtn=makeButton(perfPage,"UnWalk: OFF",0,PERF_TOP+PERF_STEP*1,BW,BH,BTN_OFF_COLOR,true)
+local unwalkBtn=makeButton(perfPage,"No Animation: OFF",0,PERF_TOP+PERF_STEP*1,BW,BH,BTN_OFF_COLOR,true)
 local perfNote=Instance.new("TextLabel")
 perfNote.Size=UDim2.new(1,0,0,30)
 perfNote.Position=UDim2.new(0,0,0,PERF_TOP+PERF_STEP*2+8)
 perfNote.BackgroundTransparency=1
-perfNote.Text="Optimizer: 全体軽量化\nUnWalk: キャラ固定"
+perfNote.Text="Optimizer: 全体軽量化\nNo Animation: アニメ停止+固定"
 perfNote.TextColor3=ACCENT2
 perfNote.Font=Enum.Font.GothamSemibold
 perfNote.TextSize=FS_SMALL-1
@@ -848,6 +851,7 @@ M.autoReturnBtn=autoReturnBtn
 M.bypassModeBtn=bypassModeBtn
 M.autoInvisOnStealBtn=autoInvisOnStealBtn
 M.autoInvisOnStealModeBtn=autoInvisOnStealModeBtn
+M.autoTPBackBtn=autoTPBackBtn
 M.autoStealAllBtn=autoStealAllBtn
 M.noclipBtn=noclipBtn
 M.infiniteJumpBtn=infiniteJumpBtn
@@ -892,7 +896,7 @@ M.TP_WALK_SPEED_MAX=TP_WALK_SPEED_MAX
 end -- end PART 1
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 2 : Main Features (P2) - v2.3
+-- PART 2 : Main Features (P2) - v2.4
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P2] start")
@@ -915,6 +919,7 @@ local UI={
 	bypassModeBtn=M.bypassModeBtn,
 	autoInvisOnStealBtn=M.autoInvisOnStealBtn,
 	autoInvisOnStealModeBtn=M.autoInvisOnStealModeBtn,
+	autoTPBackBtn=M.autoTPBackBtn,
 	autoStealAllBtn=M.autoStealAllBtn,
 	noclipBtn=M.noclipBtn, infiniteJumpBtn=M.infiniteJumpBtn,
 	invisibleBtn=M.invisibleBtn, invisibleModeBtn=M.invisibleModeBtn,
@@ -977,6 +982,7 @@ local S={
 	autoInvisOnStealEnabled=SAVED.autoInvisOnStealEnabled or false,
 	autoInvisOnStealMode=SAVED.autoInvisOnStealMode or "V1",
 	autoReturnEnabled=SAVED.autoReturnEnabled or false,
+	autoTPBackEnabled=SAVED.autoTPBackEnabled or false,
 	bypassModeEnabled=SAVED.bypassModeEnabled or false,
 	_bypassGlitchLastTime=0,
 	autoStealAllEnabled=SAVED.autoStealAllEnabled or false,
@@ -1059,7 +1065,6 @@ local S={
 	invisV2SuspendCamOffset=nil,
 	invisV2AutoDisabled=false,
 	invisV2LastCheck=0,
-	-- ★ ITSB v3 Prediction 用
 	itsbPodiums={},
 	itsbPromptCache={},
 	itsbIsStealing=false,
@@ -1103,11 +1108,7 @@ local CONST={
 	BYPASS_SPIN_DURATION=1.2,
 	BYPASS_SPIN_SPEED=2,
 	BYPASS_WALK_FORWARD_COOLDOWN=0.3,
-	-- ★ Bypass Forward TP 連鎖設定 (studsの間隔を広げた)
-	BYPASS_FORWARD_CHAIN_STEP=20,
-	BYPASS_FORWARD_CHAIN_COUNT=3,
-	BYPASS_FORWARD_CHAIN_INTERVAL=0.08,
-	-- ★ Half Hold 方式 (参考コードから)
+	BYPASS_FORWARD_STAY_TIME=1.5,
 	HALF_HOLD_MIN=1.3,
 	HALF_HOLD_MAX=2.6,
 	HALF_ENTRY_DELAY=0.3,
@@ -1118,6 +1119,7 @@ local CONST={
 	AUTO_GRAB_STEAL_TIMEOUT=1.5,
 	INVISIBLE_V2_HEIGHT=60,
 	INVISIBLE_V2_EYE_LEVEL=1.5,
+	AUTO_TP_BACK_TIMEOUT=3.0,
 }
 
 local F={}
@@ -1152,6 +1154,7 @@ function F.persistConfig()
 	SAVED.currentMode=S.currentMode
 	SAVED.currentSpeed=S.currentSpeed
 	SAVED.autoReturnEnabled=S.autoReturnEnabled
+	SAVED.autoTPBackEnabled=S.autoTPBackEnabled
 	SAVED.bypassModeEnabled=S.bypassModeEnabled
 	SAVED.autoStealAllEnabled=S.autoStealAllEnabled
 	SAVED.noclipEnabled=S.noclipEnabled
@@ -1322,6 +1325,7 @@ function F.updateStealLayout()
 	if UI.autoInvisOnStealModeBtn and UI.autoInvisOnStealModeBtn.Visible then
 		place(UI.autoInvisOnStealModeBtn)
 	end
+	place(UI.autoTPBackBtn)
 	
 	local tweenSliderY = y + 8
 	if UI.tweenSlider then
@@ -1338,11 +1342,12 @@ function F.refreshToggles()
 	F.updateInvisibleModeButton()
 	F.updateToggle(UI.autoGrabBtn,"Auto Grab",S.autoGrabEnabled)
 	F.updateToggle(UI.antiRagdollBtn,"Anti Ragdoll",S.antiRagdollEnabled)
-	F.updateToggle(UI.unwalkBtn,"UnWalk",S.unwalkEnabled)
+	F.updateToggle(UI.unwalkBtn,"No Animation",S.unwalkEnabled)
 	F.updateToggle(UI.autoReturnBtn,"Auto Return",S.autoReturnEnabled)
 	F.updateToggle(UI.bypassModeBtn,"Bypass Mode",S.bypassModeEnabled)
 	F.updateToggle(UI.autoInvisOnStealBtn,"Auto Invis on Steal",S.autoInvisOnStealEnabled)
 	F.updateAutoInvisModeButton()
+	F.updateToggle(UI.autoTPBackBtn,"Auto TP Back",S.autoTPBackEnabled)
 	if UI.autoStealAllBtn then
 		local show = S.autoStealAllEnabled or S.autoStealAllActive
 		UI.autoStealAllBtn.Text = "Auto Steal All"..(show and ": ON" or ": OFF")
@@ -1692,6 +1697,7 @@ function F.setOptimizerLevel(level)
 end
 function F.cycleOptimizer() F.setOptimizerLevel((S.optimizerLevel+1)%3) end
 
+-- ===== No Animation =====
 function F.applyUnWalkNow()
 	local char=player.Character
 	if not char then return end
@@ -1705,14 +1711,16 @@ function F.applyUnWalkNow()
 	local animator=humanoid:FindFirstChildOfClass("Animator")
 	if animator then
 		if S.unwalkSavedAnimatorEnabled[animator]==nil then S.unwalkSavedAnimatorEnabled[animator]=animator.Enabled end
-		animator.Enabled=false
 		pcall(function()
-			for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop() end
+			for _,track in ipairs(animator:GetPlayingAnimationTracks()) do
+				track:Stop(0)
+			end
 		end)
+		animator.Enabled=false
 		if S.unwalkSavedTrackConn[animator]==nil then
 			S.unwalkSavedTrackConn[animator]=animator.AnimationPlayed:Connect(function(track)
 				if not S.unwalkEnabled then return end
-				pcall(function() track:Stop() end)
+				pcall(function() track:Stop(0) end)
 			end)
 		end
 	end
@@ -1764,14 +1772,14 @@ function F.setUnWalk(enabled)
 					if S.unwalkSavedAnimatorEnabled[animator]==nil then S.unwalkSavedAnimatorEnabled[animator]=true end
 				end
 				pcall(function()
-					for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop() end
+					for _,track in ipairs(animator:GetPlayingAnimationTracks()) do track:Stop(0) end
 				end)
 			end
 		end)
-		F.setStatus("UnWalk ON (キャラ固定)",Color3.fromRGB(0,220,255))
+		F.setStatus("No Animation ON (アニメ固定)",Color3.fromRGB(0,220,255))
 	else
 		F.restoreUnWalkNow()
-		F.setStatus("UnWalk OFF",Color3.fromRGB(180,180,190))
+		F.setStatus("No Animation OFF",Color3.fromRGB(180,180,190))
 	end
 end
 
@@ -2434,7 +2442,7 @@ function F.checkInvisibleAutoDisable()
 	if not S.invisibleVirtualPos then return end
 	if not S.respawnTPPosition then return end
 
-	local isStealing = S.autoGrabStealActive or S.autoStealAllActive
+	local isStealing = S.autoGrabStealActive or S.autoStealAllActive or S.itsbIsStealing
 	if not isStealing and not S.autoInvisOnStealEnabled then return end
 
 	local dist = (S.invisibleVirtualPos - S.respawnTPPosition).Magnitude
@@ -2453,7 +2461,7 @@ function F.checkInvisV2AutoDisable()
 	if not S.invisV2GroundPos then return end
 	if not S.respawnTPPosition then return end
 
-	local isStealing = S.autoGrabStealActive or S.autoStealAllActive
+	local isStealing = S.autoGrabStealActive or S.autoStealAllActive or S.itsbIsStealing
 	if not isStealing and not S.autoInvisOnStealEnabled then return end
 
 	local dist = (S.invisV2GroundPos - S.respawnTPPosition).Magnitude
@@ -2852,7 +2860,6 @@ function F.startInvisV2Loop()
 		if not humanoid or not root then return end
 
 		if S.invisV2Suspend then
-			-- ★ 視点バグ修正: suspend 中は CameraOffset を保持
 			if S.invisV2SuspendCamOffset then
 				humanoid.CameraOffset = S.invisV2SuspendCamOffset
 			end
@@ -3201,7 +3208,6 @@ function F.triggerPrompt(prompt)
 	end)
 end
 
--- ★ 参考コードから取得: Half Hold 方式の steal 実行
 function F.executeHalfHoldSteal(prompt, promptPos)
 	if not prompt or not prompt.Parent then return false end
 	if not prompt:IsDescendantOf(workspace) then return false end
@@ -3241,13 +3247,15 @@ function F.executeHalfHoldSteal(prompt, promptPos)
 	if S.invisibleEnabled and not S.invisibleSuspend then
 		S.invisibleSuspend = true
 		S.invisibleSurfacePos = promptPos
-		S.invisibleSuspendCamOffset = char:FindFirstChildOfClass("Humanoid") and char:FindFirstChildOfClass("Humanoid").CameraOffset or Vector3.zero
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		S.invisibleSuspendCamOffset = hum and hum.CameraOffset or Vector3.zero
 		suspendedInvis = true
 	end
 	if S.invisV2Enabled and not S.invisV2Suspend then
 		S.invisV2Suspend = true
 		S.invisV2SuspendPos = promptPos
-		S.invisV2SuspendCamOffset = char:FindFirstChildOfClass("Humanoid") and char:FindFirstChildOfClass("Humanoid").CameraOffset or Vector3.zero
+		local hum = char:FindFirstChildOfClass("Humanoid")
+		S.invisV2SuspendCamOffset = hum and hum.CameraOffset or Vector3.zero
 		suspendedV2 = true
 	end
 
@@ -3329,7 +3337,6 @@ function F.triggerPromptAtPosition(prompt, surfacePos)
 		local resolvedSurface = surfacePos and F.resolveTargetPosition(surfacePos) or S.invisV2GroundPos
 		if not resolvedSurface then F.triggerPrompt(prompt); return end
 
-		-- ★ 視点バグ修正: suspend 中は V2 ループが CameraOffset を保持
 		S.invisV2Suspend = true
 		S.invisV2SuspendPos = resolvedSurface
 		S.invisV2SuspendCamOffset = humanoid and humanoid.CameraOffset or Vector3.zero
@@ -3560,6 +3567,67 @@ function F.walkBackHold(root, originPos, holdTime)
 	root.AssemblyAngularVelocity = Vector3.zero
 end
 
+-- ★ Auto TP Back リトライ
+function F.autoTPBackRetry(prompt, maxTime)
+	if not S.autoTPBackEnabled then return false end
+	if not prompt or not prompt.Parent then return false end
+	maxTime = maxTime or CONST.AUTO_TP_BACK_TIMEOUT
+
+	local startTime = os.clock()
+	local lastPos = nil
+	local part0 = F.getPromptPart(prompt)
+	if part0 then lastPos = part0.Position end
+
+	while os.clock() - startTime < maxTime do
+		if not S.autoTPBackEnabled then return false end
+		if not prompt.Parent or not prompt:IsDescendantOf(workspace) then return true end
+		if not prompt.Enabled then return true end
+
+		local part = F.getPromptPart(prompt)
+		if not part then return true end
+
+		local newPos = part.Position
+		local char = player.Character
+		if not char then return false end
+		local root = char:FindFirstChild("HumanoidRootPart")
+		if not root then return false end
+
+		local dist = (root.Position - newPos).Magnitude
+
+		if dist > 5 then
+			local resolved = F.resolveTargetPosition(newPos)
+			if S.bypassModeEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
+				local lookDir = root.CFrame.LookVector
+				root.CFrame = CFrame.new(resolved, resolved + lookDir)
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+				root.Anchored = true
+				task.wait(CONST.BYPASS_FORWARD_STAY_TIME)
+				if root and root.Parent then root.Anchored = false end
+			else
+				F.doInstantTeleport(char, root, resolved)
+				task.wait(0.1)
+			end
+		end
+
+		if prompt.Parent and prompt:IsDescendantOf(workspace) and prompt.Enabled then
+			F.triggerPrompt(prompt)
+			task.wait(0.2)
+		else
+			return true
+		end
+
+		if not prompt.Parent or not prompt:IsDescendantOf(workspace) then return true end
+		if not prompt.Enabled then return true end
+		local newPart = F.getPromptPart(prompt)
+		if not newPart then return true end
+		if lastPos and (newPart.Position - lastPos).Magnitude > 5 then return true end
+		lastPos = newPart.Position
+	end
+
+	return false
+end
+
 function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 	if not prompt or not prompt.Parent then return false end
 	if not promptPos then return false end
@@ -3588,6 +3656,9 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 				end
 				RunService.Heartbeat:Wait()
 			end
+			if not stealSuccess and S.autoTPBackEnabled then
+				stealSuccess = F.autoTPBackRetry(prompt, CONST.AUTO_TP_BACK_TIMEOUT)
+			end
 			return
 		end
 
@@ -3604,6 +3675,9 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 					break
 				end
 				RunService.Heartbeat:Wait()
+			end
+			if not stealSuccess and S.autoTPBackEnabled then
+				stealSuccess = F.autoTPBackRetry(prompt, CONST.AUTO_TP_BACK_TIMEOUT)
 			end
 			return
 		end
@@ -3649,6 +3723,10 @@ function F.bypassTeleportAndSteal(prompt, promptPos, successReturnPos)
 				end
 				RunService.Heartbeat:Wait()
 			end
+		end
+
+		if not stealSuccess and S.autoTPBackEnabled and not cancelDetected then
+			stealSuccess = F.autoTPBackRetry(prompt, CONST.AUTO_TP_BACK_TIMEOUT)
 		end
 
 		if player.Character == char and root.Parent then
@@ -3919,7 +3997,7 @@ function F.setAutoStealAll(enabled)
 	end
 end
 
--- ★ ITSB v3 Prediction Auto Grab (新規実装)
+-- ===== ITSB v3 Prediction Auto Grab =====
 function F.itsbRescan()
 	local podiums = {}
 	local plotsFolder = workspace:FindFirstChild("Plots")
@@ -4010,6 +4088,14 @@ function F.itsbAttemptSteal(data)
 	S.itsbIsStealing = true
 
 	local prompt = F.itsbGetPrompt(data)
+	if not prompt then
+		S.itsbIsStealing = false
+		return false
+	end
+
+	-- ★プロンプト実在時のみ透明化
+	F.maybeAutoInvisForSteal()
+
 	local success = false
 
 	for i = 1, 8 do
@@ -4054,7 +4140,6 @@ function F.itsbRunAuto()
 	end
 
 	if nearest then
-		F.maybeAutoInvisForSteal()
 		F.itsbAttemptSteal(nearest)
 		F.setStatus(("AutoGrab[ITSB]: %s (%.1f studs)"):format(nearest.uid, minDist), Color3.fromRGB(100, 220, 120))
 	end
@@ -4516,6 +4601,11 @@ function F.instantSteal()
 		F.doInstantTeleport(char, root, resolvedPos)
 		if player.Character ~= char then S.isTeleporting = false; return end
 		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
+		if S.autoTPBackEnabled and targetPrompt and targetPrompt.Parent and targetPrompt:IsDescendantOf(workspace) and targetPrompt.Enabled then
+			task.spawn(function()
+				F.autoTPBackRetry(targetPrompt, CONST.AUTO_TP_BACK_TIMEOUT)
+			end)
+		end
 		if player.Character == char then
 			F.spinInPlace(root, CONST.BYPASS_SPIN_DURATION, CONST.BYPASS_SPIN_SPEED)
 		end
@@ -4565,6 +4655,12 @@ function F.instantSteal()
 		task.wait(0.05)
 		if player.Character~=char then S.isTeleporting=false; return end
 		F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
+		if S.autoTPBackEnabled then
+			task.wait(0.3)
+			if targetPrompt and targetPrompt.Parent and targetPrompt:IsDescendantOf(workspace) and targetPrompt.Enabled then
+				F.autoTPBackRetry(targetPrompt, CONST.AUTO_TP_BACK_TIMEOUT)
+			end
+		end
 		S.isTeleporting=false
 		S.lastTeleportTime=os.clock()
 		F.setStatus("Insta Steal 完了 (Instant)",Color3.fromRGB(100,220,120))
@@ -4573,13 +4669,19 @@ function F.instantSteal()
 		F.doTweenTeleport(char,root,resolvedPos,S.currentSpeed,function()
 			if player.Character==char then
 				F.triggerPromptAtPosition(targetPrompt, targetPromptPos or resolvedPos)
+				if S.autoTPBackEnabled then
+					task.wait(0.3)
+					if targetPrompt and targetPrompt.Parent and targetPrompt:IsDescendantOf(workspace) and targetPrompt.Enabled then
+						F.autoTPBackRetry(targetPrompt, CONST.AUTO_TP_BACK_TIMEOUT)
+					end
+				end
 			end
 			doAutoReturnIfNeeded()
 		end)
 	end
 end
 
--- ★ Bypass Forward TP: (tp → target → -20 → target → -20) × 3回の高速振動
+-- ★ Bypass Forward TP: 1.5秒静止方式
 function F.forwardTeleport()
 	local now=os.clock()
 	if S.isTeleporting then F.setStatus("移動中です...",Color3.fromRGB(255,200,100)); return end
@@ -4607,56 +4709,23 @@ function F.forwardTeleport()
 
 	if S.bypassModeEnabled and not S.invisibleEnabled and not S.invisV2Enabled then
 		local savedForward = forward
-		local backPos = targetPos - savedForward * CONST.BYPASS_FORWARD_CHAIN_STEP
-		
 		F.doInstantTeleport(char, root, targetPos)
 		F.setStatus(("Forward TP (Bypass): %.0f studs"):format(FORWARD_TP_DISTANCE), Color3.fromRGB(0,180,255))
 		
 		task.spawn(function()
-			for i=1, CONST.BYPASS_FORWARD_CHAIN_COUNT do
-				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
-				if player.Character ~= char then S.isTeleporting = false; return end
-				if not S.bypassModeEnabled then S.isTeleporting = false; return end
-				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
-				local curRoot = char:FindFirstChild("HumanoidRootPart")
-				if not curRoot then S.isTeleporting = false; return end
-				curRoot.CFrame = CFrame.new(targetPos, targetPos + savedForward)
-				curRoot.AssemblyLinearVelocity = Vector3.zero
-				curRoot.AssemblyAngularVelocity = Vector3.zero
-				
-				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
-				if player.Character ~= char then S.isTeleporting = false; return end
-				if not S.bypassModeEnabled then S.isTeleporting = false; return end
-				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
-				curRoot = char:FindFirstChild("HumanoidRootPart")
-				if not curRoot then S.isTeleporting = false; return end
-				curRoot.CFrame = CFrame.new(backPos, backPos + savedForward)
-				curRoot.AssemblyLinearVelocity = Vector3.zero
-				curRoot.AssemblyAngularVelocity = Vector3.zero
-				
-				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
-				if player.Character ~= char then S.isTeleporting = false; return end
-				if not S.bypassModeEnabled then S.isTeleporting = false; return end
-				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
-				curRoot = char:FindFirstChild("HumanoidRootPart")
-				if not curRoot then S.isTeleporting = false; return end
-				curRoot.CFrame = CFrame.new(targetPos, targetPos + savedForward)
-				curRoot.AssemblyLinearVelocity = Vector3.zero
-				curRoot.AssemblyAngularVelocity = Vector3.zero
-				
-				task.wait(CONST.BYPASS_FORWARD_CHAIN_INTERVAL)
-				if player.Character ~= char then S.isTeleporting = false; return end
-				if not S.bypassModeEnabled then S.isTeleporting = false; return end
-				if S.invisibleEnabled or S.invisV2Enabled then S.isTeleporting = false; return end
-				curRoot = char:FindFirstChild("HumanoidRootPart")
-				if not curRoot then S.isTeleporting = false; return end
-				curRoot.CFrame = CFrame.new(backPos, backPos + savedForward)
-				curRoot.AssemblyLinearVelocity = Vector3.zero
-				curRoot.AssemblyAngularVelocity = Vector3.zero
+			local curRoot = char:FindFirstChild("HumanoidRootPart")
+			if not curRoot then S.isTeleporting = false; return end
+			curRoot.CFrame = CFrame.new(targetPos, targetPos + savedForward)
+			curRoot.AssemblyLinearVelocity = Vector3.zero
+			curRoot.AssemblyAngularVelocity = Vector3.zero
+			curRoot.Anchored = true
+			task.wait(CONST.BYPASS_FORWARD_STAY_TIME)
+			if player.Character == char and curRoot and curRoot.Parent then
+				curRoot.Anchored = false
 			end
 			S.isTeleporting = false
 			S.lastTeleportTime = os.clock()
-			F.setStatus("Forward TP (Bypass chain): complete", Color3.fromRGB(0,180,255))
+			F.setStatus("Forward TP (Bypass): 1.5s stay complete", Color3.fromRGB(0,180,255))
 		end)
 	else
 		F.doInstantTeleport(char,root,targetPos)
@@ -4818,6 +4887,16 @@ if UI.autoInvisOnStealModeBtn then
 		end)
 	end)
 end
+if UI.autoTPBackBtn then
+	UI.autoTPBackBtn.MouseButton1Click:Connect(function()
+		pcall(function()
+			S.autoTPBackEnabled = not S.autoTPBackEnabled
+			F.refreshToggles()
+			F.persistConfig()
+			F.setStatus(S.autoTPBackEnabled and "Auto TP Back ON" or "Auto TP Back OFF", Color3.fromRGB(200,100,255))
+		end)
+	end)
+end
 if UI.autoStealAllBtn then
 	UI.autoStealAllBtn.MouseButton1Click:Connect(function()
 		pcall(function()
@@ -4915,6 +4994,8 @@ if UI.resetConfigBtn then
 			S.currentMode=CFG.currentMode
 			S.currentSpeed=CFG.currentSpeed
 			S.autoReturnEnabled=CFG.autoReturnEnabled
+			S.autoTPBackEnabled=false
+			SAVED.autoTPBackEnabled=false
 			S.bypassModeEnabled=CFG.bypassModeEnabled or false
 			S.autoStealAllEnabled=false
 			S.autoStealAllActive=false
@@ -5201,6 +5282,7 @@ pcall(function()
 	S.grabMode = SAVED.grabMode or "All"
 	S.selectedTargetUid = SAVED.selectedTargetUid
 	S.autoReturnEnabled = SAVED.autoReturnEnabled or false
+	S.autoTPBackEnabled = SAVED.autoTPBackEnabled or false
 	S.bypassModeEnabled = SAVED.bypassModeEnabled or false
 	S.autoInvisOnStealEnabled = SAVED.autoInvisOnStealEnabled or false
 	S.autoInvisOnStealMode = SAVED.autoInvisOnStealMode or "V1"
@@ -5233,14 +5315,14 @@ end)
 task.spawn(function()
 	task.wait(0.5)
 	local savedMsg=HAS_FS and "設定を自動保存" or "メモリ内保存"
-	F.setStatus(("Mrox SABM v2.3 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
+	F.setStatus(("Mrox SABM v2.4 起動完了 [%s] (%s)"):format(M.DEVICE_TYPE,savedMsg),Color3.fromRGB(0,220,140))
 end)
 
 print("[Mrox P2] all done")
 end -- end PART 2
 
 -- ═══════════════════════════════════════════════════════════════════════════
--- PART 3 : Lagger + Semi TP Walk - v2.1 から変更なし
+-- PART 3 : Lagger + Semi TP Walk
 -- ═══════════════════════════════════════════════════════════════════════════
 do
 print("[Mrox P3] start")
