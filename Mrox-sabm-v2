@@ -1,4 +1,4 @@
--- Mrox SABM v3.8
+-- Mrox SABM v3.12
 _G.MROX=_G.MROX or {}
 do
 local P=game:GetService("Players")
@@ -19,31 +19,38 @@ local MOB=U.TouchEnabled and not U.KeyboardEnabled
 local TAB=U.TouchEnabled and U.KeyboardEnabled
 local PC=U.KeyboardEnabled and not U.TouchEnabled
 local DT=PC and "PC" or (TAB and "Tablet" or "Mobile")
-local UW=PC and 300 or (TAB and 230 or 200)
-local UH=PC and 460 or (TAB and 360 or 330)
-local BW=PC and 265 or (TAB and 200 or 180)
-local BH=PC and 30 or (TAB and 24 or 22)
-local GAP=PC and 6 or (TAB and 4 or 3)
-local FS=PC and 14 or (TAB and 11 or 10)
-local FSS=PC and 11 or 9
-local SBH=MOB and 24 or (TAB and 28 or 32)
-local SG=MOB and 2 or 4
+-- ★ モバイル・タブレットUI縮小
+local UW=PC and 300 or (TAB and 210 or 180)
+local UH=PC and 460 or (TAB and 330 or 300)
+local BW=PC and 265 or (TAB and 180 or 155)
+local BH=PC and 30 or (TAB and 22 or 20)
+local GAP=PC and 6 or (TAB and 3 or 3)
+local FS=PC and 13 or (TAB and 10 or 9)
+local FSS=PC and 11 or (TAB and 8 or 8)
+local SBH=MOB and 20 or (TAB and 24 or 32)
+local SG=MOB and 2 or (TAB and 3 or 4)
+local KEY_W=PC and 18 or 0
 
-local BOFF=Color3.fromRGB(52,44,70)
-local BON=Color3.fromRGB(200,100,255)
-local OPT=Color3.fromRGB(80,110,160)
-local ACC=Color3.fromRGB(255,180,80)
-local ACC2=Color3.fromRGB(120,110,150)
-local PBG=Color3.fromRGB(22,18,30)
-local PBG2=Color3.fromRGB(20,16,28)
-local SBBG=Color3.fromRGB(45,38,62)
-local STC=Color3.fromRGB(130,95,190)
-local TM=Color3.fromRGB(235,230,250)
-local TS=Color3.fromRGB(180,175,200)
-local TOGON=Color3.fromRGB(0,200,80)
-local TOGOFF=Color3.fromRGB(60,55,75)
+local BOFF=Color3.fromRGB(28,40,56)
+local BON=Color3.fromRGB(38,166,232)
+local OPT=Color3.fromRGB(45,120,170)
+local ACC=Color3.fromRGB(125,211,252)
+local ACC2=Color3.fromRGB(100,116,139)
+local PBG=Color3.fromRGB(15,23,33)
+local PBG2=Color3.fromRGB(22,33,47)
+local SBBG=Color3.fromRGB(30,44,62)
+local STC=Color3.fromRGB(56,160,220)
+local TM=Color3.fromRGB(241,245,249)
+local TS=Color3.fromRGB(148,163,184)
+local TOGON=Color3.fromRGB(14,165,233)
+local TOGOFF=Color3.fromRGB(51,65,85)
+-- ★ ESP色
+local COL_PLAYER=Color3.fromRGB(56,255,100)   -- green
+local COL_BASE=Color3.fromRGB(255,180,60)     -- orange
+local COL_BRAINROT=Color3.fromRGB(0,200,255)  -- cyan
+local COL_LINE=Color3.fromRGB(255,180,60)     -- orange (base ESPと同じ)
 local HFS=(typeof(writefile)=="function" and typeof(readfile)=="function")
-local KEY_W=18
+local KEYBTN_ACTIONS={}
 
 local function cpath() return ("MroxSABM_config_%d.json"):format(pl.UserId) end
 
@@ -108,60 +115,71 @@ mf.BackgroundColor3=PBG;mf.BorderSizePixel=0;mf.Active=true
 mf.ClipsDescendants=true;mf.Visible=true;mf.ZIndex=2;mf.Parent=sg
 
 local function corner(p,r) local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,r);c.Parent=p;return c end
-local function grad(p,c1,c2,rot)
-	local g=Instance.new("UIGradient")
-	g.Color=ColorSequence.new({ColorSequenceKeypoint.new(0,c1),ColorSequenceKeypoint.new(1,c2)})
-	g.Rotation=rot or 90;g.Parent=p;return g
-end
 local function stroke(p,col,t,tr)
 	local s=Instance.new("UIStroke");s.Color=col;s.Thickness=t;s.Transparency=tr or 0;s.Parent=p;return s
 end
-corner(mf,10)
-grad(mf,Color3.fromRGB(34,27,46),Color3.fromRGB(16,12,24),90)
-stroke(mf,STC,1.5,0.55)
+corner(mf,10);stroke(mf,STC,1.2,0.6)
 
 local tb=Instance.new("Frame")
-tb.Name="TitleBar";tb.Size=UDim2.new(1,0,0,26)
-tb.BackgroundColor3=Color3.fromRGB(120,60,200);tb.BorderSizePixel=0
+tb.Name="TitleBar";tb.Size=UDim2.new(1,0,0,28)
+tb.BackgroundColor3=Color3.fromRGB(32,140,205);tb.BorderSizePixel=0
 tb.Active=true;tb.ZIndex=3;tb.Parent=mf
 corner(tb,10)
-grad(tb,Color3.fromRGB(175,95,240),Color3.fromRGB(90,42,155),45)
 
 local tl=Instance.new("TextLabel")
-tl.Size=UDim2.new(1,-50,1,0);tl.Position=UDim2.new(0,10,0,0)
-tl.BackgroundTransparency=1;tl.Text=("Mrox SABM v3.8 [%s]"):format(DT)
+tl.Size=UDim2.new(1,-50,1,0);tl.Position=UDim2.new(0,12,0,0)
+tl.BackgroundTransparency=1;tl.Text=("Mrox SABM v3.12  [%s]"):format(DT)
 tl.TextColor3=Color3.new(1,1,1);tl.TextXAlignment=Enum.TextXAlignment.Left
-tl.Font=Enum.Font.BuilderSansExtraBold;tl.TextSize=MOB and 11 or 13
+tl.Font=Enum.Font.GothamBold;tl.TextSize=MOB and 11 or 13
 tl.Active=false;tl.ZIndex=4;tl.Parent=tb
 
 local minb=Instance.new("TextButton")
-minb.Size=UDim2.new(0,20,0,20);minb.Position=UDim2.new(1,-24,0,3)
-minb.BackgroundColor3=Color3.fromRGB(70,52,100);minb.BorderSizePixel=0
-minb.Text="−";minb.TextColor3=TM;minb.Font=Enum.Font.BuilderSansBold
+minb.Size=UDim2.new(0,20,0,20);minb.Position=UDim2.new(1,-24,0,4)
+minb.BackgroundColor3=Color3.fromRGB(22,105,160);minb.BorderSizePixel=0
+minb.Text="−";minb.TextColor3=TM;minb.Font=Enum.Font.GothamBold
 minb.TextSize=14;minb.Active=true;minb.ZIndex=5;minb.Parent=tb
-corner(minb,6)
+corner(minb,5)
 
 local minf=Instance.new("Frame")
-minf.Size=UDim2.new(0,80,0,32);minf.Position=UDim2.new(0.5,-40,0.5,-16)
-minf.BackgroundColor3=Color3.fromRGB(120,60,200);minf.BorderSizePixel=0
+minf.Name="MinIcon";minf.Size=UDim2.new(0,48,0,48)
+minf.Position=UDim2.new(0.5,-24,0.5,-24)
+minf.BackgroundColor3=Color3.fromRGB(41,171,226);minf.BorderSizePixel=0
 minf.Active=true;minf.Visible=false;minf.ZIndex=10;minf.Parent=sg
-corner(minf,16);stroke(minf,Color3.fromRGB(200,100,255),2)
+corner(minf,11);stroke(minf,Color3.new(1,1,1),2,0.15)
 
 local mroxb=Instance.new("TextButton")
 mroxb.Size=UDim2.new(1,0,1,0);mroxb.BackgroundTransparency=1
-mroxb.BorderSizePixel=0;mroxb.Text="Mrox";mroxb.TextColor3=Color3.new(1,1,1)
-mroxb.Font=Enum.Font.BuilderSansExtraBold;mroxb.TextSize=13;mroxb.Active=true
+mroxb.BorderSizePixel=0;mroxb.Text="";mroxb.Active=true
 mroxb.ZIndex=11;mroxb.Parent=minf
 
+local mrLbl=Instance.new("TextLabel")
+mrLbl.Size=UDim2.new(1,0,0,28);mrLbl.Position=UDim2.new(0,0,0,3)
+mrLbl.BackgroundTransparency=1;mrLbl.Text="MR"
+mrLbl.TextColor3=Color3.new(1,1,1);mrLbl.Font=Enum.Font.GothamBlack
+mrLbl.TextSize=24;mrLbl.TextXAlignment=Enum.TextXAlignment.Center
+mrLbl.TextYAlignment=Enum.TextYAlignment.Center;mrLbl.Active=false
+mrLbl.ZIndex=12;mrLbl.Parent=minf
+local leaf=Instance.new("Frame")
+leaf.Size=UDim2.new(0,10,0,4);leaf.Position=UDim2.new(0.56,0,0.46,0)
+leaf.BackgroundColor3=Color3.new(1,1,1);leaf.BorderSizePixel=0
+leaf.Rotation=35;leaf.ZIndex=13;leaf.Parent=minf
+corner(leaf,2)
+local mroxSub=Instance.new("TextLabel")
+mroxSub.Size=UDim2.new(1,0,0,10);mroxSub.Position=UDim2.new(0,0,1,-13)
+mroxSub.BackgroundTransparency=1;mroxSub.Text="M r o x"
+mroxSub.TextColor3=Color3.new(1,1,1);mroxSub.Font=Enum.Font.GothamMedium
+mroxSub.TextSize=7;mroxSub.TextXAlignment=Enum.TextXAlignment.Center
+mroxSub.Active=false;mroxSub.ZIndex=12;mroxSub.Parent=minf
+
 local tabb=Instance.new("Frame")
-tabb.Size=UDim2.new(1,-12,0,24);tabb.Position=UDim2.new(0,6,0,30)
-tabb.BackgroundColor3=Color3.fromRGB(42,35,58);tabb.BorderSizePixel=0
+tabb.Size=UDim2.new(1,-12,0,26);tabb.Position=UDim2.new(0,6,0,32)
+tabb.BackgroundColor3=Color3.fromRGB(22,33,47);tabb.BorderSizePixel=0
 tabb.Active=true;tabb.ClipsDescendants=true;tabb.ZIndex=3;tabb.Parent=mf
 corner(tabb,5)
 
 local TN={"Steal","Toggles","ESP","Perf"}
 local TD={Steal="Steal",Toggles="Toggles",Perf="Misc",ESP="ESP"}
-local TW=PC and 72 or (TAB and 56 or 48)
+local TW=PC and 72 or (TAB and 48 or 40)
 
 local ts=Instance.new("Frame")
 ts.Name="TabStrip";ts.Size=UDim2.new(0,#TN*TW,1,0)
@@ -172,8 +190,8 @@ for i,n in ipairs(TN) do
 	local b=Instance.new("TextButton")
 	b.Size=UDim2.new(0,TW,1,0);b.Position=UDim2.new(0,(i-1)*TW,0,0)
 	b.BackgroundTransparency=1;b.BorderSizePixel=0;b.Text=TD[n] or n
-	b.TextColor3=TS;b.Font=Enum.Font.BuilderSansBold
-	b.TextSize=MOB and 10 or 11;b.Active=true;b.ZIndex=4;b.Parent=ts
+	b.TextColor3=TS;b.Font=Enum.Font.GothamBold
+	b.TextSize=MOB and 9 or 11;b.Active=true;b.ZIndex=4;b.Parent=ts
 	local ul=Instance.new("Frame")
 	ul.Name="Underline";ul.Size=UDim2.new(0.55,0,0,2)
 	ul.Position=UDim2.new(0.225,0,1,-2);ul.AnchorPoint=Vector2.new(0,1)
@@ -214,7 +232,7 @@ U.InputEnded:Connect(function(inp)
 end)
 
 local pc=Instance.new("Frame")
-pc.Size=UDim2.new(1,-12,1,-80);pc.Position=UDim2.new(0,6,0,58)
+pc.Size=UDim2.new(1,-12,1,-86);pc.Position=UDim2.new(0,6,0,62)
 pc.BackgroundTransparency=1;pc.Active=true;pc.ZIndex=2;pc.Parent=mf
 
 for _,n in ipairs(TN) do
@@ -248,22 +266,17 @@ for n,b in pairs(tbtns) do
 	end)
 end
 
--- キーバインド用小ボタン付き通常ボタン
-local KEYBTN_ACTIONS={}
-M_KEYBTN_ACTIONS=M_KEYBTN_ACTIONS or KEYBTN_ACTIONS
-M_KEYBTN_ACTIONS=KEYBTN_ACTIONS
-
 local function attachKeyBtn(b)
 	if not PC then return end
 	local kb=Instance.new("TextButton")
 	kb.Name="KeyBtn"
 	kb.Size=UDim2.new(0,KEY_W,0,KEY_W)
-	kb.Position=UDim2.new(1,-KEY_W-2,0.5,-KEY_W/2)
-	kb.BackgroundColor3=Color3.fromRGB(40,35,55)
-	kb.BorderSizePixel=0;kb.Text="";kb.TextColor3=Color3.fromRGB(180,180,200)
-	kb.Font=Enum.Font.GothamBold;kb.TextSize=9
+	kb.Position=UDim2.new(1,-KEY_W-3,0.5,-KEY_W/2)
+	kb.BackgroundColor3=Color3.fromRGB(22,33,47)
+	kb.BorderSizePixel=0;kb.Text="";kb.TextColor3=ACC
+	kb.Font=Enum.Font.GothamBold;kb.TextSize=8
 	kb.AutoButtonColor=true;kb.Active=true;kb.ZIndex=8;kb.Parent=b
-	corner(kb,4);stroke(kb,STC,1,0.75)
+	corner(kb,4);stroke(kb,STC,1,0.7)
 	kb.MouseButton1Click:Connect(function()
 		local fn=KEYBTN_ACTIONS[b]
 		if fn then pcall(fn) end
@@ -276,52 +289,51 @@ local function mkbtn(par,t,x,y,w,h,col,la)
 	b.Size=UDim2.new(0,w,0,h);b.Position=UDim2.new(0,x,0,y)
 	b.BackgroundColor3=col;b.BorderSizePixel=0;b.Text=""
 	b.AutoButtonColor=true;b.Active=true;b.ZIndex=5;b.Parent=par
-	corner(b,6)
-	stroke(b,STC,1,0.65)
+	corner(b,6);stroke(b,STC,1,0.7)
 	local lbl=Instance.new("TextLabel")
 	lbl.Name="Label"
 	lbl.BackgroundTransparency=1
 	lbl.Text=t;lbl.TextColor3=TM
-	lbl.Font=Enum.Font.BuilderSansBold;lbl.TextSize=FS
+	lbl.Font=Enum.Font.GothamBold;lbl.TextSize=FS
 	lbl.TextXAlignment=la and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
 	lbl.TextTruncate=Enum.TextTruncate.AtEnd
 	lbl.Active=false;lbl.ZIndex=6;lbl.Parent=b
 	if PC then
-		lbl.Size=UDim2.new(1,-(KEY_W+8),1,0)
+		lbl.Size=UDim2.new(1,-(KEY_W+10),1,0)
 		lbl.Position=UDim2.new(0,0,0,0)
 		if la then local pad=Instance.new("UIPadding");pad.PaddingLeft=UDim.new(0,10);pad.Parent=lbl end
 		attachKeyBtn(b)
 	else
 		lbl.Size=UDim2.new(1,0,1,0);lbl.Position=UDim2.new(0,0,0,0)
-		if la then local pad=Instance.new("UIPadding");pad.PaddingLeft=UDim.new(0,10);pad.Parent=lbl end
+		if la then local pad=Instance.new("UIPadding");pad.PaddingLeft=UDim.new(0,8);pad.Parent=lbl end
 	end
 	return b
 end
 
 local function mktog(par,t,x,y,w,h,small)
-	local tw=small and 28 or (PC and 36 or 30)
-	local th=small and 14 or (PC and 18 or 15)
-	local kd=small and 10 or (PC and 14 or 11)
+	local tw=small and (MOB and 22 or 26) or (PC and 34 or 28)
+	local th=small and (MOB and 11 or 13) or (PC and 17 or 14)
+	local kd=small and (MOB and 8 or 9) or (PC and 13 or 10)
+	local rightPad=PC and (KEY_W+5) or 5
 	local b=Instance.new("TextButton")
 	b.Size=UDim2.new(0,w,0,h);b.Position=UDim2.new(0,x,0,y)
 	b.BackgroundColor3=BOFF;b.BorderSizePixel=0;b.Text=""
 	b.AutoButtonColor=false;b.Active=true;b.ZIndex=5;b.Parent=par
-	corner(b,6)
-	stroke(b,STC,1,0.65)
+	corner(b,6);stroke(b,STC,1,0.7)
 	local lbl=Instance.new("TextLabel")
 	lbl.Name="Label"
-	lbl.Size=UDim2.new(1,-(tw+KEY_W+18),1,0)
-	lbl.Position=UDim2.new(0,10,0,0)
+	lbl.Size=UDim2.new(1,-(tw+rightPad+14),1,0)
+	lbl.Position=UDim2.new(0,8,0,0)
 	lbl.BackgroundTransparency=1
 	lbl.Text=t;lbl.TextColor3=TM
-	lbl.Font=Enum.Font.BuilderSansBold;lbl.TextSize=FS
+	lbl.Font=Enum.Font.GothamBold;lbl.TextSize=small and math.max(FS-1,8) or FS
 	lbl.TextXAlignment=Enum.TextXAlignment.Left
 	lbl.TextTruncate=Enum.TextTruncate.AtEnd
 	lbl.Active=false;lbl.ZIndex=6;lbl.Parent=b
 	local track=Instance.new("Frame")
 	track.Name="Track"
 	track.Size=UDim2.new(0,tw,0,th)
-	track.Position=UDim2.new(1,-(tw+KEY_W+4),0.5,-th/2)
+	track.Position=UDim2.new(1,-(tw+rightPad),0.5,-th/2)
 	track.BackgroundColor3=TOGOFF;track.BorderSizePixel=0
 	track.Active=false;track.ZIndex=6;track.Parent=b
 	corner(track,th/2)
@@ -336,18 +348,20 @@ local function mktog(par,t,x,y,w,h,small)
 	return b
 end
 
+-- ★ スライダー: タイトル幅を親の残り幅に(オーバーフロー防止)
 local function mksld(par,y,tt,cv,cmp)
 	cmp=cmp or false
 	local th=cmp and 11 or 14
 	local bo=cmp and 13 or 17
 	local bh=cmp and 4 or 5
 	local kh=cmp and 10 or 12
-	local vw=cmp and 44 or 54
+	local vw=MOB and 38 or (cmp and 44 or 54)
 	local tl=Instance.new("TextLabel")
-	tl.Size=UDim2.new(0,140,0,th);tl.Position=UDim2.new(0,0,0,y)
+	tl.Size=UDim2.new(1,-vw-4,0,th);tl.Position=UDim2.new(0,0,0,y)
 	tl.BackgroundTransparency=1;tl.Text=tt;tl.TextColor3=TS
-	tl.Font=Enum.Font.GothamSemibold;tl.TextSize=FSS
-	tl.TextXAlignment=Enum.TextXAlignment.Left;tl.Active=false;tl.ZIndex=5;tl.Parent=par
+	tl.Font=Enum.Font.GothamMedium;tl.TextSize=FSS
+	tl.TextXAlignment=Enum.TextXAlignment.Left;tl.TextTruncate=Enum.TextTruncate.AtEnd
+	tl.Active=false;tl.ZIndex=5;tl.Parent=par
 	local vl=Instance.new("TextLabel")
 	vl.Size=UDim2.new(0,vw,0,th);vl.Position=UDim2.new(1,-vw,0,y)
 	vl.BackgroundTransparency=1;vl.Text=tostring(cv);vl.TextColor3=ACC
@@ -372,8 +386,8 @@ end
 local function mksect(par,y,tt)
 	local l=Instance.new("TextLabel")
 	l.Size=UDim2.new(1,0,0,16);l.Position=UDim2.new(0,0,0,y)
-	l.BackgroundTransparency=1;l.Text="· · ·  "..tt.."  · · ·"
-	l.TextColor3=ACC2;l.Font=Enum.Font.GothamSemibold
+	l.BackgroundTransparency=1;l.Text="—  "..tt.."  —"
+	l.TextColor3=ACC2;l.Font=Enum.Font.GothamBold
 	l.TextSize=FSS-1;l.TextXAlignment=Enum.TextXAlignment.Center
 	l.Active=false;l.ZIndex=5;l.Parent=par
 	return l
@@ -389,7 +403,7 @@ local TPMIN,TPMAX=10,200
 local sp=tpages["Steal"]
 local ml=Instance.new("TextLabel")
 ml.Size=UDim2.new(0,36,0,22);ml.BackgroundTransparency=1;ml.Text="MODE"
-ml.TextColor3=ACC2;ml.Font=Enum.Font.GothamSemibold;ml.TextSize=FSS-1
+ml.TextColor3=ACC2;ml.Font=Enum.Font.GothamBold;ml.TextSize=FSS-1
 ml.TextXAlignment=Enum.TextXAlignment.Left;ml.Active=false;ml.ZIndex=4;ml.Parent=sp
 
 local MBG=4;local MBX=42
@@ -397,14 +411,14 @@ local MBW=math.floor((BW-MBX-MBG)/2)
 local twb=mkbtn(sp,"Tween",MBX,0,MBW,22,BON);twb.Name="tweenBtn";twb.ZIndex=6
 local inb=mkbtn(sp,"Instant",MBX+MBW+MBG,0,MBW,22,BOFF);inb.Name="instantBtn";inb.ZIndex=6
 
-local arb=mktog(sp,"Auto Return",0,28,BW,BH);arb.Name="autoReturnBtn";arb.ZIndex=5
-local bmb=mktog(sp,"Bypass Mode",0,28+BH+GAP,BW,BH);bmb.Name="bypassModeBtn";bmb.ZIndex=5
-local aib=mktog(sp,"Auto Invis on Steal",0,28+(BH+GAP)*2,BW,BH);aib.Name="autoInvisOnStealBtn";aib.ZIndex=5
+local arb=mktog(sp,"Auto Return",0,28,BW,BH);arb.Name="autoReturnBtn"
+local bmb=mktog(sp,"Bypass Mode",0,28+BH+GAP,BW,BH);bmb.Name="bypassModeBtn"
+local aib=mktog(sp,"Auto Invis on Steal",0,28+(BH+GAP)*2,BW,BH);aib.Name="autoInvisOnStealBtn"
 local AIMW=math.floor((BW-GAP)/2)
 local AIMY=28+(BH+GAP)*3
-local ai1=mkbtn(sp,"V1",0,AIMY,AIMW,BH-4,OPT);ai1.Name="autoInvisV1Btn";ai1.TextSize=FSS;ai1.Visible=false
-local ai2=mkbtn(sp,"V2",AIMW+GAP,AIMY,AIMW,BH-4,BOFF);ai2.Name="autoInvisV2Btn";ai2.TextSize=FSS;ai2.Visible=false
-local atpb=mktog(sp,"Auto TP Back",0,28+(BH+GAP)*4,BW,BH);atpb.Name="autoTPBackBtn";atpb.ZIndex=5
+local ai1=mkbtn(sp,"V1",0,AIMY,AIMW,BH-4,OPT);ai1.Name="autoInvisV1Btn";ai1.Visible=false
+local ai2=mkbtn(sp,"V2",AIMW+GAP,AIMY,AIMW,BH-4,BOFF);ai2.Name="autoInvisV2Btn";ai2.Visible=false
+local atpb=mktog(sp,"Auto TP Back",0,28+(BH+GAP)*4,BW,BH);atpb.Name="autoTPBackBtn"
 local tvsy=28+(BH+GAP)*5+8
 local tspeed=tonumber(SAVED.currentSpeed) or 200
 local tvs=mksld(sp,tvsy,("Tween Speed: %d"):format(tspeed),tspeed)
@@ -416,8 +430,8 @@ local ijb=mktog(tp,"Inf Jump",0,TT+TS2*1,BW,BH);ijb.Name="infiniteJumpBtn"
 local inb2=mktog(tp,"Invisible",0,TT+TS2*2,BW,BH);inb2.Name="invisibleBtn"
 local IMW=math.floor((BW-GAP)/2)
 local IMY=TT+TS2*3
-local iv1=mkbtn(tp,"V1",0,IMY,IMW,BH-4,OPT);iv1.Name="invisibleV1Btn";iv1.TextSize=FSS;iv1.Visible=false
-local iv2=mkbtn(tp,"V2",IMW+GAP,IMY,IMW,BH-4,BOFF);iv2.Name="invisibleV2Btn";iv2.TextSize=FSS;iv2.Visible=false
+local iv1=mkbtn(tp,"V1",0,IMY,IMW,BH-4,OPT);iv1.Name="invisibleV1Btn";iv1.Visible=false
+local iv2=mkbtn(tp,"V2",IMW+GAP,IMY,IMW,BH-4,BOFF);iv2.Name="invisibleV2Btn";iv2.Visible=false
 local agb=mktog(tp,"Auto Grab",0,TT+TS2*3,BW,BH);agb.Name="autoGrabBtn"
 local anrb=mktog(tp,"Anti Ragdoll",0,TT+TS2*4,BW,BH);anrb.Name="antiRagdollBtn"
 local abfb=mktog(tp,"Auto Buy Fight",0,TT+TS2*5,BW,BH);abfb.Name="autoBuyFightBtn"
@@ -448,10 +462,10 @@ local beb=mktog(ep,"Brainrot ESP",0,ET+ES*1,BW,BH);beb.Name="brainrotEspBtn"
 local BTY=ET+ES*2
 local BTH=20
 local BTW=math.floor((BW-GAP*3)/4)
-local b1b=mkbtn(ep,"1M+",0,BTY,BTW,BTH,BOFF);b1b.Name="br1mBtn";b1b.TextSize=FSS;b1b.Visible=false
-local b10b=mkbtn(ep,"10M+",BTW+GAP,BTY,BTW,BTH,BOFF);b10b.Name="br10mBtn";b10b.TextSize=FSS;b10b.Visible=false
-local b100b=mkbtn(ep,"100M+",(BTW+GAP)*2,BTY,BTW,BTH,BOFF);b100b.Name="br100mBtn";b100b.TextSize=FSS;b100b.Visible=false
-local b1bb=mkbtn(ep,"1B+",(BTW+GAP)*3,BTY,BTW,BTH,BOFF);b1bb.Name="br1bBtn";b1bb.TextSize=FSS;b1bb.Visible=false
+local b1b=mkbtn(ep,"1M+",0,BTY,BTW,BTH,BOFF);b1b.Name="br1mBtn";b1b.Visible=false
+local b10b=mkbtn(ep,"10M+",BTW+GAP,BTY,BTW,BTH,BOFF);b10b.Name="br10mBtn";b10b.Visible=false
+local b100b=mkbtn(ep,"100M+",(BTW+GAP)*2,BTY,BTW,BTH,BOFF);b100b.Name="br100mBtn";b100b.Visible=false
+local b1bb=mkbtn(ep,"1B+",(BTW+GAP)*3,BTY,BTW,BTH,BOFF);b1bb.Name="br1bBtn";b1bb.Visible=false
 local BEY=BTY+BTH+GAP
 local besb=mktog(ep,"Base ESP",0,BEY,BW,BH);besb.Name="baseEspBtn"
 local btlb=mktog(ep,"Base to Line",0,BEY+ES,BW,BH);btlb.Name="baseToLineBtn"
@@ -473,21 +487,20 @@ corner(gw,10);stroke(gw,STC,1.5,0.55)
 
 local gtb=Instance.new("Frame")
 gtb.Name="GrabTitleBar";gtb.Size=UDim2.new(1,0,0,26)
-gtb.BackgroundColor3=Color3.fromRGB(120,60,200);gtb.BorderSizePixel=0
+gtb.BackgroundColor3=Color3.fromRGB(32,140,205);gtb.BorderSizePixel=0
 gtb.Active=true;gtb.ZIndex=21;gtb.Parent=gw
 corner(gtb,10)
-grad(gtb,Color3.fromRGB(175,95,240),Color3.fromRGB(90,42,155),45)
 
 local gtl=Instance.new("TextLabel")
 gtl.Size=UDim2.new(1,-36,1,0);gtl.Position=UDim2.new(0,10,0,0)
 gtl.BackgroundTransparency=1;gtl.Text="Grab Settings";gtl.TextColor3=Color3.new(1,1,1)
-gtl.TextXAlignment=Enum.TextXAlignment.Left;gtl.Font=Enum.Font.BuilderSansExtraBold
+gtl.TextXAlignment=Enum.TextXAlignment.Left;gtl.Font=Enum.Font.GothamBold
 gtl.TextSize=FS;gtl.Active=false;gtl.ZIndex=22;gtl.Parent=gtb
 
 local gcb=Instance.new("TextButton")
 gcb.Size=UDim2.new(0,20,0,20);gcb.Position=UDim2.new(1,-24,0,3)
-gcb.BackgroundColor3=Color3.fromRGB(200,60,60);gcb.BorderSizePixel=0
-gcb.Text="X";gcb.TextColor3=Color3.new(1,1,1);gcb.Font=Enum.Font.BuilderSansBold
+gcb.BackgroundColor3=Color3.fromRGB(190,60,60);gcb.BorderSizePixel=0
+gcb.Text="X";gcb.TextColor3=Color3.new(1,1,1);gcb.Font=Enum.Font.GothamBold
 gcb.TextSize=11;gcb.Active=true;gcb.ZIndex=23;gcb.Parent=gtb
 corner(gcb,5)
 gcb.MouseButton1Click:Connect(function() gw.Visible=false end)
@@ -495,7 +508,7 @@ gcb.MouseButton1Click:Connect(function() gw.Visible=false end)
 local gmt=Instance.new("TextLabel")
 gmt.Size=UDim2.new(0,210,0,14);gmt.Position=UDim2.new(0,8,0,34)
 gmt.BackgroundTransparency=1;gmt.Text="GRAB MODE";gmt.TextColor3=ACC2
-gmt.Font=Enum.Font.GothamSemibold;gmt.TextSize=FSS-1
+gmt.Font=Enum.Font.GothamBold;gmt.TextSize=FSS-1
 gmt.TextXAlignment=Enum.TextXAlignment.Left;gmt.Active=false;gmt.ZIndex=22;gmt.Parent=gw
 
 local gma=mkbtn(gw,"All",6,52,105,26,BON);gma.Name="grabModeAllBtn"
@@ -503,8 +516,8 @@ local gmtb=mkbtn(gw,"Target",117,52,105,26,BOFF);gmtb.Name="grabModeTargetBtn"
 
 local tdl=Instance.new("TextLabel")
 tdl.Size=UDim2.new(1,-12,0,24);tdl.Position=UDim2.new(0,6,0,84)
-tdl.BackgroundColor3=Color3.fromRGB(35,30,48);tdl.BorderSizePixel=0
-tdl.Text="Target: (未選択)";tdl.TextColor3=TS;tdl.Font=Enum.Font.GothamSemibold
+tdl.BackgroundColor3=Color3.fromRGB(22,33,47);tdl.BorderSizePixel=0
+tdl.Text="Target: (未選択)";tdl.TextColor3=TS;tdl.Font=Enum.Font.GothamMedium
 tdl.TextSize=FS;tdl.Active=false;tdl.ZIndex=22;tdl.Parent=gw
 corner(tdl,5)
 
@@ -513,7 +526,7 @@ local ctb=mkbtn(gw,"Clear",117,112,105,26,BOFF);ctb.Name="clearTargetBtn"
 
 local tlf=Instance.new("ScrollingFrame")
 tlf.Size=UDim2.new(1,-12,1,-150);tlf.Position=UDim2.new(0,6,0,146)
-tlf.BackgroundColor3=Color3.fromRGB(35,30,48);tlf.BorderSizePixel=0
+tlf.BackgroundColor3=Color3.fromRGB(22,33,47);tlf.BorderSizePixel=0
 tlf.ScrollBarThickness=5;tlf.ScrollBarImageColor3=BON
 tlf.CanvasSize=UDim2.new(0,0,0,0);tlf.Active=true;tlf.ZIndex=22;tlf.Parent=gw
 corner(tlf,5)
@@ -523,28 +536,30 @@ local lpad=Instance.new("UIPadding");lpad.PaddingLeft=UDim.new(0,4);lpad.Padding
 lpad.PaddingTop=UDim.new(0,4);lpad.PaddingBottom=UDim.new(0,4);lpad.Parent=tlf
 tlf.AutomaticCanvasSize=Enum.AutomaticSize.Y
 
-local MBTW,MBTH2=130,28
-local MBP=6;local MTI=18
+-- ★ モバイルでMovementパネル縮小
+local MBTW=MOB and 105 or (TAB and 115 or 130)
+local MBTH2=MOB and 24 or (TAB and 26 or 28)
+local MBP=MOB and 4 or 6;local MTI=MOB and 16 or 18
 local mph=MTI+MBP*6+MBTH2*5
 local mpw=MBTW+MBP*2
 local MDO=30
 local mp=Instance.new("Frame")
 mp.Name="MovementPanel";mp.Size=UDim2.new(0,mpw,0,mph)
 mp.Position=UDim2.new(1,-mpw-10,0.5,-mph/2+MDO)
-mp.BackgroundColor3=PBG2;mp.BackgroundTransparency=0.25;mp.BorderSizePixel=0
+mp.BackgroundColor3=PBG2;mp.BackgroundTransparency=0.12;mp.BorderSizePixel=0
 mp.Active=true;mp.ZIndex=50;mp.Parent=sg
-corner(mp,8);stroke(mp,Color3.fromRGB(200,100,255),1.5,0.3)
+corner(mp,8);stroke(mp,STC,1.2,0.45)
 
 local mt=Instance.new("TextLabel")
 mt.Size=UDim2.new(1,0,0,MTI);mt.BackgroundTransparency=1
-mt.Text="· MOVEMENT ·";mt.TextColor3=ACC;mt.Font=Enum.Font.BuilderSansExtraBold
+mt.Text="MOVEMENT";mt.TextColor3=ACC;mt.Font=Enum.Font.GothamBold
 mt.TextSize=FSS;mt.TextXAlignment=Enum.TextXAlignment.Center
 mt.Active=false;mt.ZIndex=51;mt.Parent=mp
 
 local mby=MTI+MBP
-local tpbtn=mkbtn(mp,"Instant Steal",MBP,mby,MBTW,MBTH2,BOFF);tpbtn.Name="teleportBtn";tpbtn.ZIndex=52;tpbtn.TextSize=FSS
-local fwdbtn=mkbtn(mp,"Forward TP",MBP,mby+MBTH2+MBP,MBTW,MBTH2,BOFF);fwdbtn.Name="forwardTPBtn";fwdbtn.ZIndex=52;fwdbtn.TextSize=FSS
-local rstbtn=mkbtn(mp,"Instant Reset",MBP,mby+(MBTH2+MBP)*2,MBTW,MBTH2,BOFF);rstbtn.Name="instantResetBtn";rstbtn.ZIndex=52;rstbtn.TextSize=FSS
+local tpbtn=mkbtn(mp,"Instant Steal",MBP,mby,MBTW,MBTH2,BOFF);tpbtn.Name="teleportBtn";tpbtn.ZIndex=52
+local fwdbtn=mkbtn(mp,"Forward TP",MBP,mby+MBTH2+MBP,MBTW,MBTH2,BOFF);fwdbtn.Name="forwardTPBtn";fwdbtn.ZIndex=52
+local rstbtn=mkbtn(mp,"Instant Reset",MBP,mby+(MBTH2+MBP)*2,MBTW,MBTH2,BOFF);rstbtn.Name="instantResetBtn";rstbtn.ZIndex=52
 local asab=mktog(mp,"Auto Steal",MBP,mby+(MBTH2+MBP)*3,MBTW,MBTH2,true);asab.Name="autoStealAllBtn";asab.ZIndex=52
 local bbb=mktog(mp,"Bypass Boost",MBP,mby+(MBTH2+MBP)*4,MBTW,MBTH2,true);bbb.Name="bypassBoostBtn";bbb.ZIndex=52
 
@@ -561,18 +576,18 @@ local lph=twsy+LSH+LBP
 local lp=Instance.new("Frame")
 lp.Name="LaggerPanel";lp.Size=UDim2.new(0,lpw,0,lph)
 lp.Position=UDim2.new(1,-lpw-10,0.5,-mph/2+MDO-lph-8)
-lp.BackgroundColor3=PBG2;lp.BackgroundTransparency=0.25;lp.BorderSizePixel=0
+lp.BackgroundColor3=PBG2;lp.BackgroundTransparency=0.12;lp.BorderSizePixel=0
 lp.Active=true;lp.ZIndex=55;lp.Parent=sg
-corner(lp,8);stroke(lp,Color3.fromRGB(220,100,255),1.5,0.3)
+corner(lp,8);stroke(lp,STC,1.2,0.45)
 
 local lti=Instance.new("TextLabel")
 lti.Size=UDim2.new(1,0,0,LTI);lti.BackgroundTransparency=1
-lti.Text="· LAGGER ·";lti.TextColor3=Color3.fromRGB(255,120,220)
-lti.Font=Enum.Font.BuilderSansExtraBold;lti.TextSize=FSS
+lti.Text="LAGGER";lti.TextColor3=ACC
+lti.Font=Enum.Font.GothamBold;lti.TextSize=FSS
 lti.TextXAlignment=Enum.TextXAlignment.Center;lti.Active=false;lti.ZIndex=56;lti.Parent=lp
 
 local lsb=mktog(lp,"Lag",LBP,lby,LBW,LBH,true);lsb.Name="lagSwitchBtn";lsb.ZIndex=57
-local lmb=mkbtn(lp,"Method: Packet",LBP,lby+LBH+LBG,LBW,LBH,BOFF,true);lmb.Name="lagMethodBtn";lmb.ZIndex=57;lmb.TextSize=FSS
+local lmb=mkbtn(lp,"Method: Packet",LBP,lby+LBH+LBG,LBW,LBH,BOFF,true);lmb.Name="lagMethodBtn";lmb.ZIndex=57
 local lgsval=tonumber(SAVED.lagStrength) or 16000
 local lgss=mksld(lp,lgssy,("Power: %d"):format(lgsval),lgsval,MOB)
 local stpb=mktog(lp,"Semi TP",LBP,lasy,LBW,LBH,true);stpb.Name="semiTPWalkBtn";stpb.ZIndex=57
@@ -587,6 +602,7 @@ M.UI_WIDTH=UW;M.UI_HEIGHT=UH;M.BW=BW;M.BH=BH;M.GAP=GAP
 M.FS=FS;M.FS_SMALL=FSS;M.SLIDER_BLOCK_H=SBH;M.SLIDER_GAP=SG
 M.BTN_OFF_COLOR=BOFF;M.BTN_ON_COLOR=BON;M.OPTION_COLOR=OPT
 M.TOG_ON_COLOR=TOGON;M.TOG_OFF_COLOR=TOGOFF
+M.COL_PLAYER=COL_PLAYER;M.COL_BASE=COL_BASE;M.COL_BRAINROT=COL_BRAINROT;M.COL_LINE=COL_LINE
 M.HAS_FILESYSTEM=HFS;M.getConfigPath=cpath
 M.DEFAULT_CONFIG=DEF;M.SAVED_CONFIG=SAVED
 M.screenGui=sg;M.mainFrame=mf;M.titleBar=tb;M.minimizedFrame=minf
@@ -621,6 +637,8 @@ M.GRAB_RADIUS_MIN=GMIN;M.GRAB_RADIUS_MAX=GMAX;M.FORWARD_TP_DISTANCE=FWD
 M.LAG_STRENGTH_MIN=LGMIN;M.LAG_STRENGTH_MAX=LGMAX
 M.TP_WALK_SPEED_MIN=TPMIN;M.TP_WALK_SPEED_MAX=TPMAX
 M.keybinds=SAVED.keybinds or {}
+M.keyActions=KEYBTN_ACTIONS
+M.TM=TM;M.TS=TS
 end
 
 do
@@ -662,6 +680,8 @@ local CFG=M.DEFAULT_CONFIG
 local SAVED=M.SAVED_CONFIG
 local BOFF,BON,OPT=M.BTN_OFF_COLOR,M.BTN_ON_COLOR,M.OPTION_COLOR
 local TOGON,TOGOFF=M.TOG_ON_COLOR,M.TOG_OFF_COLOR
+local TM,TS=M.TM,M.TS
+local COL_PLAYER,COL_BASE,COL_BRAINROT,COL_LINE=M.COL_PLAYER,M.COL_BASE,M.COL_BRAINROT,M.COL_LINE
 local HFS=M.HAS_FILESYSTEM
 local SMIN,SMAX=M.SPEED_MIN,M.SPEED_MAX
 local WMIN,WMAX=M.WALKSPEED_MIN,M.WALKSPEED_MAX
@@ -711,9 +731,7 @@ local S={
 	activeConn=nil,detectedTargets={},isMinimized=false,
 	respawnTPPosition=nil,respawnTPLocked=false,didInitialRespawn=false,
 	unwalkSavedAnimateDisabled={},unwalkSavedAnimatorEnabled={},unwalkSavedTrackConn={},
-	optActive={texture=false,effects=false},optGen={texture=0,effects=0},
-	optSaved={texture={},effects={}},optParked={texture={},effects={}},
-	optDescConn=nil,optLightingConn=nil,
+	optActive=false,optSaved={effects={}},optSavedLighting={},optDescConn=nil,optLightingConn=nil,
 	invisibleDepth=15,invisibleVirtualPos=nil,invisibleVirtualVelY=0,
 	invisibleHeartbeatConn=nil,invisibleJumpConn=nil,
 	invisibleGhostFolder=nil,invisibleGhostParts={},invisibleGhostOffsets={},
@@ -768,10 +786,7 @@ local F={}
 function F.getConfigPath() return ("MroxSABM_config_%d.json"):format(pl.UserId) end
 function F.saveConfig(t)
 	if HFS then
-		pcall(function()
-			local c=HS:JSONEncode(t)
-			writefile(F.getConfigPath(),c)
-		end)
+		pcall(function() writefile(F.getConfigPath(),HS:JSONEncode(t)) end)
 	else _G["MroxSABM_memoryConfig"]=t end
 end
 function F.persistConfig()
@@ -792,7 +807,6 @@ function F.persistConfig()
 	SAVED.baseToLineEnabled=S.baseToLineEnabled;SAVED.brainrotEspThreshold=S.brainrotEspThreshold
 	SAVED.INSTANT_HOLD_TIME=CONST.INSTANT_HOLD_TIME
 	SAVED.AUTO_RETURN_DELAY=CONST.AUTO_RETURN_DELAY
-	-- キーバインド保存
 	local kb={}
 	for btn,data in pairs(M.keybinds or {}) do
 		if btn.Name and btn.Name~="" then kb[btn.Name]=data.key.Name end
@@ -838,7 +852,10 @@ end
 function F.updateToggle(btn,label,enabled)
 	if not btn then return end
 	local lbl=btn:FindFirstChild("Label")
-	if lbl then lbl.Text=label end
+	if lbl then
+		if label then lbl.Text=label end
+		lbl.TextColor3=TM
+	end
 	local track=btn:FindFirstChild("Track")
 	if track then
 		track.BackgroundColor3=enabled and TOGON or TOGOFF
@@ -1094,54 +1111,47 @@ function F.isMoveInput(inp)
 	return inp.UserInputType==Enum.UserInputType.MouseMovement or inp.UserInputType==Enum.UserInputType.Touch
 end
 
-function F.setupDrag(handle,getTarget)
+function F.setupDrag(handle,getTarget,onClick)
 	if not handle or not getTarget then return end
 	local dg=false;local ds=Vector2.new();local sap=Vector2.new()
+	local moved=false
 	handle.InputBegan:Connect(function(inp)
 		if F.isPressInput(inp) then
-			dg=true;ds=F.inputVec(inp)
+			dg=true;moved=false;ds=F.inputVec(inp)
 			local ap=getTarget().AbsolutePosition
 			sap=Vector2.new(ap.X,ap.Y)
-			getTarget().Position=UDim2.new(0,ap.X,0,ap.Y)
 		end
 	end)
 	U.InputChanged:Connect(function(inp)
 		if not dg or not F.isMoveInput(inp) then return end
 		local cur=F.inputVec(inp);local dl=cur-ds
-		local nx=sap.X+dl.X;local ny=sap.Y+dl.Y
-		local cam=workspace.CurrentCamera
-		local vp=cam and cam.ViewportSize or Vector2.new(1920,1080)
-		local sz=getTarget().AbsoluteSize
-		nx=math.clamp(nx,0,math.max(0,vp.X-sz.X))
-		ny=math.clamp(ny,0,math.max(0,vp.Y-sz.Y))
-		getTarget().Position=UDim2.new(0,nx,0,ny)
+		if math.abs(dl.X)>4 or math.abs(dl.Y)>4 then
+			moved=true
+			handle:SetAttribute("Dragged",true)
+			local nx=sap.X+dl.X;local ny=sap.Y+dl.Y
+			local cam=workspace.CurrentCamera
+			local vp=cam and cam.ViewportSize or Vector2.new(1920,1080)
+			local sz=getTarget().AbsoluteSize
+			nx=math.clamp(nx,0,math.max(0,vp.X-sz.X))
+			ny=math.clamp(ny,0,math.max(0,vp.Y-sz.Y))
+			getTarget().Position=UDim2.new(0,nx,0,ny)
+		end
 	end)
 	U.InputEnded:Connect(function(inp)
-		if F.isPressInput(inp) then dg=false end
+		if F.isPressInput(inp) then
+			local wasMoved=moved
+			local wasDragging=dg
+			dg=false;moved=false
+			if wasDragging and not wasMoved and onClick then pcall(onClick) end
+		end
 	end)
 end
 
--- ===== キーバインド =====
+-- ===== Keybind =====
 local BTN_ACTIONS={}
 local KEYBINDS=M.keybinds
 local keyCaptureBtn=nil
 local keyCaptureConn=nil
-
-local function bindClick(btn, fn)
-	if not btn then return end
-	BTN_ACTIONS[btn]=fn
-	btn.MouseButton1Click:Connect(function()
-		pcall(fn)
-	end)
-	-- KeyBtnクリック設定
-	if PC then
-		local kb=btn:FindFirstChild("KeyBtn")
-		if kb then
-			M_KEYBTN_ACTIONS[btn]=function() F.startKeyCapture(btn) end
-		end
-	end
-end
-M.bindClick=bindClick
 
 local function cancelKeyCapture()
 	if keyCaptureConn then keyCaptureConn:Disconnect();keyCaptureConn=nil end
@@ -1156,7 +1166,7 @@ local function cancelKeyCapture()
 end
 
 function F.startKeyCapture(btn)
-	if not PC then return end
+	if not M.IS_PC then return end
 	cancelKeyCapture()
 	keyCaptureBtn=btn
 	local kb=btn:FindFirstChild("KeyBtn")
@@ -1164,12 +1174,8 @@ function F.startKeyCapture(btn)
 	keyCaptureConn=U.InputBegan:Connect(function(input)
 		if input.UserInputType==Enum.UserInputType.Keyboard then
 			local key=input.KeyCode
-			if key==Enum.KeyCode.Escape then
-				cancelKeyCapture();return
-			end
-			if KEYBINDS[btn] then
-				KEYBINDS[btn].conn:Disconnect();KEYBINDS[btn]=nil
-			end
+			if key==Enum.KeyCode.Escape then cancelKeyCapture();return end
+			if KEYBINDS[btn] then KEYBINDS[btn].conn:Disconnect();KEYBINDS[btn]=nil end
 			local conn=U.InputBegan:Connect(function(inp)
 				if inp.UserInputType==Enum.UserInputType.Keyboard and inp.KeyCode==key then
 					local fn=BTN_ACTIONS[btn]
@@ -1183,7 +1189,16 @@ function F.startKeyCapture(btn)
 		end
 	end)
 end
-M.startKeyCapture=F.startKeyCapture
+
+local function bindClick(btn,fn)
+	if not btn then return end
+	BTN_ACTIONS[btn]=fn
+	btn.MouseButton1Click:Connect(function() pcall(fn) end)
+	if M.IS_PC then
+		local kb=btn:FindFirstChild("KeyBtn")
+		if kb then M.keyActions[btn]=function() F.startKeyCapture(btn) end end
+	end
+end
 
 -- ===== Bypass Boost =====
 local function findGrappleTool()
@@ -1264,39 +1279,27 @@ function F.disableBypassBoost()
 end
 function F.toggleBypassBoost()
 	if BypassBoost.enabled then F.disableBypassBoost()
-	else
-		if not F.applyBypassBoost() then F.updateBypassBoostButton() end
+	else if not F.applyBypassBoost() then F.updateBypassBoostButton() end end
+end
+
+-- ===== Optimizer (FFlags + Brainrot Anim stop) =====
+local OPT_FFLAGS={
+	{"FFlagDisablePostFx",true},{"FFlagDisableWeather",true},{"FFlagDisableClouds",true},
+	{"FFlagDebugSkyGray",true},{"FFlagGlobalWindRendering",false},{"FFlagGlobalWindAtmosphere",false},
+	{"DFFlagTextureQualityOverrideEnabled",true},{"DFIntTextureQualityOverride",0},
+	{"FFlagRenderSkipDecals",true},{"FFlagRenderSkipTextures",true},{"FFlagDebugGraphicsPreferD3D11",true},
+}
+
+local function setFF(name,val)
+	if type(setfflag)=="function" then pcall(setfflag,name,val);return end
+	if type(FFlag)=="table" then pcall(function() FFlag[name]=val end);return end
+	if type(getgenv)=="function" then
+		local env=getgenv()
+		if env and type(env.setfflag)=="function" then pcall(env.setfflag,name,val) end
 	end
 end
 
--- ===== Optimizer =====
-function F.optSet(f,inst,prop,val)
-	pcall(function()
-		local rec=S.optSaved[f][inst]
-		if not rec then rec={};S.optSaved[f][inst]=rec end
-		if rec[prop]==nil then rec[prop]=inst[prop] end
-		inst[prop]=val
-	end)
-end
-function F.optPark(f,inst)
-	pcall(function()
-		if S.optParked[f][inst]==nil and inst.Parent then
-			S.optParked[f][inst]=inst.Parent;inst.Parent=nil
-		end
-	end)
-end
-function F.isGhostInstance(inst)
-	if S.invisibleGhostFolder then
-		local ok,res=pcall(function() return inst==S.invisibleGhostFolder or inst:IsDescendantOf(S.invisibleGhostFolder) end)
-		if ok and res then return true end
-	end
-	if S.invisV2GhostFolder then
-		local ok,res=pcall(function() return inst==S.invisV2GhostFolder or inst:IsDescendantOf(S.invisV2GhostFolder) end)
-		if ok and res then return true end
-	end
-	return false
-end
-function F.isPlayerCharacterDescendant(inst)
+local function isPlayerCharacterDescendant(inst)
 	local parent=inst
 	while parent and parent~=workspace do
 		if P:GetPlayerFromCharacter(parent) then return true end
@@ -1304,76 +1307,97 @@ function F.isPlayerCharacterDescendant(inst)
 	end
 	return false
 end
-function F.optIsPlayerCharacter(inst)
-	if F.isGhostInstance(inst) then return true end
-	return F.isPlayerCharacterDescendant(inst)
-end
-function F.optHandleTexture(i)
-	if i:IsA("Decal") or i:IsA("Texture") then F.optSet("texture",i,"Transparency",1)
-	elseif i:IsA("SurfaceAppearance") then F.optPark("texture",i)
-	elseif i:IsA("MeshPart") then F.optSet("texture",i,"TextureID","");F.optSet("texture",i,"Material",Enum.Material.SmoothPlastic)
-	elseif i:IsA("SpecialMesh") then F.optSet("texture",i,"TextureId","")
-	elseif i:IsA("BasePart") and not i:IsA("Terrain") then F.optSet("texture",i,"Material",Enum.Material.SmoothPlastic)
-	elseif i:IsA("ParticleEmitter") then
-		F.optSet("effects",i,"Enabled",false)
-		pcall(function() if i.EmissionRate and i.EmissionRate>0 then F.optSet("effects",i,"EmissionRate",0) end end)
-	elseif i:IsA("Trail") or i:IsA("Beam") then F.optSet("effects",i,"Enabled",false)
-	elseif i:IsA("Fire") or i:IsA("Smoke") or i:IsA("Sparkles") then F.optSet("effects",i,"Enabled",false)
-	elseif i:IsA("PointLight") or i:IsA("SpotLight") or i:IsA("SurfaceLight") then F.optSet("effects",i,"Enabled",false)
-	elseif i:IsA("Animator") then
-		if not F.isPlayerCharacterDescendant(i) then
-			pcall(function() for _,track in ipairs(i:GetPlayingAnimationTracks()) do track:Stop(0) end end)
-			F.optSet("effects",i,"Enabled",false)
-		end
-	elseif i:IsA("AnimationController") then
-		if not F.isPlayerCharacterDescendant(i) then F.optSet("effects",i,"Enabled",false) end
-	end
-end
-function F.optActivate()
-	if S.optActive.texture then return end
-	S.optActive.texture=true;S.optActive.effects=true
-	S.optGen.texture+=1;S.optGen.effects+=1
-	local g=S.optGen.texture
-	F.optSet("texture",workspace.Terrain,"Decoration",false)
-	task.spawn(function()
-		local n=0
-		for _,root in {workspace,L} do
-			for _,inst in root:GetDescendants() do
-				if not S.optActive.texture or S.optGen.texture~=g then return end
-				if F.isGhostInstance(inst) or F.optIsPlayerCharacter(inst) then
-				else pcall(F.optHandleTexture,inst) end
-				n+=1
-				if n%400==0 then task.wait() end
-			end
-		end
+
+function F.optSet(inst,prop,val)
+	pcall(function()
+		local rec=S.optSaved.effects[inst]
+		if not rec then rec={};S.optSaved.effects[inst]=rec end
+		if rec[prop]==nil then rec[prop]=inst[prop] end
+		inst[prop]=val
 	end)
 end
-function F.optDeactivate()
-	if not S.optActive.texture then return end
-	S.optActive.texture=false;S.optActive.effects=false
-	S.optGen.texture+=1;S.optGen.effects+=1
-	for _,f in ipairs({"texture","effects"}) do
-		for inst,rec in S.optSaved[f] do
-			for prop,val in rec do pcall(function() inst[prop]=val end) end
-		end
-		S.optSaved[f]={}
-		for inst,parent in S.optParked[f] do pcall(function() inst.Parent=parent end) end
-		S.optParked[f]={}
+
+local function optHandleAnim(inst)
+	if inst:IsA("Animator") then
+		if isPlayerCharacterDescendant(inst) then return end
+		pcall(function()
+			for _,tr in ipairs(inst:GetPlayingAnimationTracks()) do tr:Stop(0) end
+		end)
+		F.optSet(inst,"Enabled",false)
+	elseif inst:IsA("AnimationController") then
+		if isPlayerCharacterDescendant(inst) then return end
+		F.optSet(inst,"Enabled",false)
 	end
 end
-function F.optOnAdded(inst)
-	if F.isGhostInstance(inst) or F.optIsPlayerCharacter(inst) then return end
-	if S.optActive.texture then pcall(function() F.optHandleTexture(inst) end) end
-end
+
 function F.setOptimizer(enabled)
 	S.optimizerEnabled=enabled;S.optimizerLevel=enabled and 1 or 0
 	if S.optDescConn then S.optDescConn:Disconnect();S.optDescConn=nil end
 	if S.optLightingConn then S.optLightingConn:Disconnect();S.optLightingConn=nil end
+
 	if enabled then
-		F.optActivate()
-		S.optDescConn=workspace.DescendantAdded:Connect(F.optOnAdded)
-		S.optLightingConn=L.DescendantAdded:Connect(F.optOnAdded)
-	else F.optDeactivate() end
+		if S.optActive then F.updateOptimizerButton();F.persistConfig();return end
+		S.optActive=true
+		for _,pair in ipairs(OPT_FFLAGS) do setFF(pair[1],pair[2]) end
+		S.optSavedLighting={GlobalShadows=L.GlobalShadows,FogEnd=L.FogEnd}
+		pcall(function()
+			L.GlobalShadows=false;L.FogEnd=1e6;L.Brightness=2
+			L.EnvironmentDiffuseScale=0;L.EnvironmentSpecularScale=0
+		end)
+		task.spawn(function()
+			local n=0
+			for _,root in {workspace,L} do
+				for _,inst in root:GetDescendants() do
+					if not S.optActive then return end
+					if isPlayerCharacterDescendant(inst) then
+					else pcall(optHandleAnim,inst) end
+					n+=1
+					if n%400==0 then task.wait() end
+				end
+			end
+		end)
+		S.optDescConn=workspace.DescendantAdded:Connect(function(inst)
+			if not S.optActive or isPlayerCharacterDescendant(inst) then return end
+			pcall(optHandleAnim,inst)
+		end)
+		S.optLightingConn=L.DescendantAdded:Connect(function(inst)
+			if not S.optActive or isPlayerCharacterDescendant(inst) then return end
+			pcall(optHandleAnim,inst)
+		end)
+		task.spawn(function()
+			while S.optActive do
+				task.wait(1)
+				if not S.optActive then break end
+				for inst in pairs(S.optSaved.effects) do
+					if inst and inst.Parent and (inst:IsA("Animator") or inst:IsA("AnimationController")) then
+						if inst.Enabled then
+							pcall(function()
+								if inst:IsA("Animator") then
+									for _,tr in ipairs(inst:GetPlayingAnimationTracks()) do tr:Stop(0) end
+								end
+								inst.Enabled=false
+							end)
+						end
+					end
+				end
+			end
+		end)
+	else
+		S.optActive=false
+		for _,pair in ipairs(OPT_FFLAGS) do
+			if type(pair[2])=="boolean" then setFF(pair[1],not pair[2]) else setFF(pair[1],pair[2]) end
+		end
+		if S.optSavedLighting.GlobalShadows~=nil then
+			pcall(function()
+				L.GlobalShadows=S.optSavedLighting.GlobalShadows
+				L.FogEnd=S.optSavedLighting.FogEnd
+			end)
+		end
+		for inst,rec in S.optSaved.effects do
+			for prop,val in rec do pcall(function() inst[prop]=val end) end
+		end
+		S.optSaved.effects={}
+	end
 	F.updateOptimizerButton();F.persistConfig()
 end
 
@@ -1419,12 +1443,8 @@ function F.restoreUnWalkNow()
 	end
 	local anr=h:FindFirstChildOfClass("Animator")
 	if anr then
-		if S.unwalkSavedTrackConn[anr] then
-			S.unwalkSavedTrackConn[anr]:Disconnect();S.unwalkSavedTrackConn[anr]=nil
-		end
-		if S.unwalkSavedAnimatorEnabled[anr]~=nil then
-			anr.Enabled=S.unwalkSavedAnimatorEnabled[anr];S.unwalkSavedAnimatorEnabled[anr]=nil
-		end
+		if S.unwalkSavedTrackConn[anr] then S.unwalkSavedTrackConn[anr]:Disconnect();S.unwalkSavedTrackConn[anr]=nil end
+		if S.unwalkSavedAnimatorEnabled[anr]~=nil then anr.Enabled=S.unwalkSavedAnimatorEnabled[anr];S.unwalkSavedAnimatorEnabled[anr]=nil end
 	end
 end
 function F.setUnWalk(enabled)
@@ -1437,9 +1457,7 @@ function F.setUnWalk(enabled)
 			local c=pl.Character;if not c then return end
 			local h=c:FindFirstChildOfClass("Humanoid");if not h then return end
 			local an=c:FindFirstChild("Animate")
-			if an and an:IsA("BaseScript") and not an.Disabled then
-				an.Disabled=true;S.unwalkSavedAnimateDisabled[an]=false
-			end
+			if an and an:IsA("BaseScript") and not an.Disabled then an.Disabled=true;S.unwalkSavedAnimateDisabled[an]=false end
 			local anr=h:FindFirstChildOfClass("Animator")
 			if anr then
 				if anr.Enabled then anr.Enabled=false end
@@ -1524,21 +1542,17 @@ function F.setAntiRagdoll(enabled)
 				end)
 			end
 			if isRag then F.doAntiRagdollForce()
-			else
-				S.antiRagdollLastGoodCFrame=r.CFrame
-				S.antiRagdollLastGoodPos=r.Position
-			end
+			else S.antiRagdollLastGoodCFrame=r.CFrame;S.antiRagdollLastGoodPos=r.Position end
 		end)
 	end
 end
 
--- ===== Auto Invis on Steal =====
+-- ===== Auto Invis =====
 function F.setAutoInvisOnSteal(enabled)
 	S.autoInvisOnStealEnabled=enabled
 	if not enabled then S.autoInvisStealing=false end
 	F.refreshToggles();F.persistConfig()
 end
-
 function F.maybeAutoInvisForSteal()
 	if not S.autoInvisOnStealEnabled then return end
 	if S.autoInvisOnStealMode=="V2" then
@@ -1563,7 +1577,6 @@ function F.maybeAutoInvisForSteal()
 		end
 	end
 end
-
 function F.startAutoInvisWatchdog()
 	if S.autoInvisWatchdogConn then S.autoInvisWatchdogConn:Disconnect() end
 	S.autoInvisWatchdogConn=R.Heartbeat:Connect(function()
@@ -1750,9 +1763,7 @@ function F.restoreRealCharacter(c)
 					inst.Transparency=props.transparency or 0
 					inst.LocalTransparencyModifier=props.ltm or 0
 					inst.CanCollide=props.canCollide~=false
-				elseif inst:IsA("Decal") or inst:IsA("Texture") then
-					inst.Transparency=props.transparency or 0
-				end
+				elseif inst:IsA("Decal") or inst:IsA("Texture") then inst.Transparency=props.transparency or 0 end
 			end)
 		end
 	end
@@ -1760,11 +1771,8 @@ function F.restoreRealCharacter(c)
 end
 function F.setGhostVisible(v)
 	if not S.invisibleGhostFolder then return end
-	if v then
-		if not S.invisibleGhostFolder.Parent then S.invisibleGhostFolder.Parent=workspace end
-	else
-		if S.invisibleGhostFolder.Parent then S.invisibleGhostFolder.Parent=nil end
-	end
+	if v then if not S.invisibleGhostFolder.Parent then S.invisibleGhostFolder.Parent=workspace end
+	else if S.invisibleGhostFolder.Parent then S.invisibleGhostFolder.Parent=nil end end
 end
 function F.setCharacterSurfaceVisible(c,v)
 	if not c then return end
@@ -1901,18 +1909,14 @@ function F.checkInvisibleAutoDisable()
 	if S.isTeleporting or S.bypassInProgress or S.invisibleSuspend then return end
 	if not S.invisibleVirtualPos or not S.respawnTPPosition then return end
 	local d=(S.invisibleVirtualPos-S.respawnTPPosition).Magnitude
-	if d<CONST.INVISIBLE_AUTO_DISABLE_DIST then
-		S.invisibleAutoDisabled=true;F.setInvisible(false)
-	end
+	if d<CONST.INVISIBLE_AUTO_DISABLE_DIST then S.invisibleAutoDisabled=true;F.setInvisible(false) end
 end
 function F.checkInvisV2AutoDisable()
 	if not S.invisV2Enabled then return end
 	if S.isTeleporting or S.bypassInProgress or S.invisV2Suspend then return end
 	if not S.invisV2GroundPos or not S.respawnTPPosition then return end
 	local d=(S.invisV2GroundPos-S.respawnTPPosition).Magnitude
-	if d<CONST.INVISIBLE_AUTO_DISABLE_DIST then
-		S.invisV2AutoDisabled=true;F.setInvisibleV2(false)
-	end
+	if d<CONST.INVISIBLE_AUTO_DISABLE_DIST then S.invisV2AutoDisabled=true;F.setInvisibleV2(false) end
 end
 function F.startInvisibleLoop()
 	if S.invisibleHeartbeatConn then S.invisibleHeartbeatConn:Disconnect() end
@@ -2038,9 +2042,7 @@ function F.restoreRealCharacterForV2()
 					inst.Transparency=props.transparency or 0
 					inst.LocalTransparencyModifier=props.ltm or 0
 					inst.CanCollide=props.canCollide~=false
-				elseif inst:IsA("Decal") or inst:IsA("Texture") then
-					inst.Transparency=props.transparency or 0
-				end
+				elseif inst:IsA("Decal") or inst:IsA("Texture") then inst.Transparency=props.transparency or 0 end
 			end
 		end)
 	end
@@ -2555,7 +2557,6 @@ function F.bypassTeleportAndSteal(prompt,promptPos,successReturnPos)
 	if S.bypassInProgress then return false end
 	S.bypassInProgress=true
 	F.maybeAutoInvisForSteal()
-	-- ★ Bypass mode ON時、Grapple一時装備
 	local prevTool,grapple=nil,nil
 	if S.bypassModeEnabled then
 		prevTool=saveEquippedTool()
@@ -2649,7 +2650,6 @@ function F.bypassTeleportAndSteal(prompt,promptPos,successReturnPos)
 	end)
 	S.bypassInProgress=false
 	S.lastStealTime=os.clock()
-	-- ★ Grapple復元
 	if S.bypassModeEnabled then restoreEquippedTool(prevTool,grapple) end
 	return stealSuccess
 end
@@ -3068,7 +3068,7 @@ function F.refreshTargetList()
 		btn.BackgroundColor3=(it.uid==S.selectedTargetUid) and BON or BOFF
 		btn.BorderSizePixel=0;btn.Text="";btn.Active=true;btn.ZIndex=23
 		btn.Parent=UI.targetListFrame
-		corner(btn,5)
+		local cor=Instance.new("UICorner");cor.CornerRadius=UDim.new(0,5);cor.Parent=btn
 		local nl=Instance.new("TextLabel")
 		nl.Size=UDim2.new(1,-8,0,15);nl.Position=UDim2.new(0,4,0,0)
 		nl.BackgroundTransparency=1;nl.Text=("%s [%s]"):format(it.name,it.plotName)
@@ -3285,7 +3285,6 @@ function F.instantSteal()
 	if now-S.lastTeleportTime<CONST.COOLDOWN then return end
 	if S.isTeleporting or S.bypassInProgress then return end
 	F.maybeAutoInvisForSteal()
-	-- ★ Bypass mode ON時、Grapple一時装備
 	local prevTool,grapple=nil,nil
 	if S.bypassModeEnabled then
 		prevTool=saveEquippedTool()
@@ -3345,7 +3344,6 @@ function F.forwardTeleport()
 	local bp=S.invisibleEnabled and S.invisibleVirtualPos or (S.invisV2Enabled and S.invisV2GroundPos) or r.Position
 	local tp=bp+fwd*FWD
 	S.isTeleporting=true
-	-- ★ Bypass mode ON時、Grapple一時装備
 	local prevTool,grapple=nil,nil
 	if S.bypassModeEnabled then
 		prevTool=saveEquippedTool()
@@ -3412,15 +3410,24 @@ function F.saveRespawnTPPosition(c)
 		end
 	end)
 end
+
+-- ★ リトライ付き自動リスポーン
 function F.initialRespawnOnce()
 	if S.didInitialRespawn then return end
+	local c=pl.Character
+	local h=c and c:FindFirstChildOfClass("Humanoid")
+	if not h then
+		if not S._respawnRetry then S._respawnRetry=0 end
+		S._respawnRetry=S._respawnRetry+1
+		if S._respawnRetry>20 then return end
+		task.delay(0.5,function() if not S.didInitialRespawn then F.initialRespawnOnce() end end)
+		return
+	end
 	S.didInitialRespawn=true
-	local c=pl.Character;if not c then return end
-	local h=c:FindFirstChildOfClass("Humanoid");if not h then return end
 	pcall(function() h.Health=0 end)
 end
 
--- ===== 自動リロード =====
+-- ===== Auto Reload =====
 local AUTO_RELOAD_FILE="MroxSABM_auto.lua"
 local function getSelfSource()
 	if getscriptbytecode then
@@ -3471,7 +3478,7 @@ local function queueAutoReload()
 	return ok
 end
 
--- ===== UI初期化 =====
+-- ===== UI init =====
 pcall(F.refreshToggles)
 pcall(F.updateModeButtons)
 pcall(F.updateGrabModeButtons)
@@ -3486,14 +3493,24 @@ if M.switchTab then pcall(M.switchTab,"Steal") end
 if M.stealPage then M.stealPage.Visible=true end
 
 F.setupDrag(UI.minimizedFrame,function() return UI.minimizedFrame end)
-F.setupDrag(UI.mroxBtn,function() return UI.minimizedFrame end)
+if UI.mroxBtn then
+	F.setupDrag(UI.mroxBtn,function() return UI.minimizedFrame end)
+	UI.mroxBtn.MouseButton1Click:Connect(function()
+		if UI.mroxBtn:GetAttribute("Dragged") then
+			UI.mroxBtn:SetAttribute("Dragged",false)
+			return
+		end
+		if S.isMinimized then
+			UI.mainFrame.Visible=true;UI.minimizedFrame.Visible=false;S.isMinimized=false
+		end
+	end)
+end
 F.setupDrag(UI.titleBar,function() return UI.mainFrame end)
 F.setupDrag(UI.grabTitleBar,function() return UI.grabWindow end)
 
--- キーバインド復元
 if SAVED.keybinds then
 	for btnName,keyName in pairs(SAVED.keybinds) do
-		local btn=sg:FindFirstChild(btnName,true)
+		local btn=UI.screenGui:FindFirstChild(btnName,true)
 		if btn then
 			local key=Enum.KeyCode[keyName]
 			if key then
@@ -3512,11 +3529,6 @@ if SAVED.keybinds then
 	end
 end
 
-bindClick(UI.mroxBtn,function()
-	if S.isMinimized then
-		UI.mainFrame.Visible=true;UI.minimizedFrame.Visible=false;S.isMinimized=false
-	end
-end)
 bindClick(UI.minimizeBtn,function()
 	if not S.isMinimized then
 		UI.mainFrame.Visible=false;UI.minimizedFrame.Visible=true;S.isMinimized=true
@@ -3739,6 +3751,7 @@ local function getBoxScreen(cf,size,cam)
 	return mnx,mny,mxx,mxy
 end
 
+-- ★ Player ESP: green
 local peCache={}
 local function updatePlayerESP()
 	local cam=workspace.CurrentCamera;if not cam then return end
@@ -3751,8 +3764,8 @@ local function updatePlayerESP()
 				seen[p]=true
 				local e=peCache[p]
 				if not e then
-					e={box=createEspBox(M.espPlayerFolder,Color3.fromRGB(0,255,100)),
-					   label=createEspLabel(M.espPlayerFolder,Color3.fromRGB(0,255,100),12)}
+					e={box=createEspBox(M.espPlayerFolder,COL_PLAYER),
+					   label=createEspLabel(M.espPlayerFolder,COL_PLAYER,12)}
 					peCache[p]=e
 				end
 				local ok,cf,sz=pcall(function() local c,s=p.Character:GetBoundingBox();return c,s end)
@@ -3780,6 +3793,7 @@ local function hideAllPlayerESP()
 	for _,e in pairs(peCache) do e.box.Visible=false;e.label.Visible=false end
 end
 
+-- ★ Brainrot ESP: cyan, 更新高速化
 local brainrotCache={}
 local brainrotEspCache={}
 local lastBrainrotScan=0
@@ -3848,7 +3862,7 @@ local function updateBrainrotESP()
 			seen[i]=true
 			local e=brainrotEspCache[i]
 			if not e then
-				e={label=createEspLabel(M.espBrainrotFolder,Color3.fromRGB(0,180,255),16)}
+				e={label=createEspLabel(M.espBrainrotFolder,COL_BRAINROT,16)}
 				brainrotEspCache[i]=e
 			end
 			local mnx,mny,mxx,mxy=getBoxScreen(it.cf,it.sz,cam)
@@ -3866,6 +3880,7 @@ local function updateBrainrotESP()
 	end
 end
 
+-- ★ Base ESP: orange, 更新高速化
 local baseCache={}
 local baseEspCache={}
 local lastBaseScan=0
@@ -3879,7 +3894,6 @@ local function findLockLabel(plot)
 		if d:IsA("TextLabel") and not isDescOfEspGui(d) then
 			local t=d.Text or ""
 			local lo=t:lower()
-			-- ★ 稼ぎ額テキストを除外
 			local isEarnText=false
 			if t:find("%$") and (lo:find("/s") or lo:find("/sec") or lo:find("persecond")
 				or lo:find("per sec") or lo:find("per second") or lo:find("permin")
@@ -3960,13 +3974,12 @@ local function updateBaseESP()
 		if it.model and it.model.Parent then
 			seen[i]=true
 			local e=baseEspCache[i]
-			if not e then e={label=createEspLabel(M.espBaseFolder,Color3.fromRGB(255,180,80),26)};baseEspCache[i]=e end
+			if not e then e={label=createEspLabel(M.espBaseFolder,COL_BASE,26)};baseEspCache[i]=e end
 			local ll=findLockLabel(it.model)
 			local t=nil
 			if ll and ll.Parent then
 				local ok,tx=pcall(function() return ll.Text end)
 				if ok and tx and tx~="" then
-					-- ★ 稼ぎ額テキストなら無視
 					local lo=tx:lower()
 					local isEarn=tx:find("%$") and (lo:find("/s") or lo:find("/sec") or lo:find("per second") or lo:find("persecond"))
 					if not isEarn then t=tx end
@@ -3994,38 +4007,88 @@ local function updateBaseESP()
 	end
 end
 
+-- ★ Base to Line: 投影方式修正 + 自基地フォールバック + 常時表示
 local baseLineFrame=nil
-local function flipVp(v,cam)
-	if v.Z>0 then return v end
-	local vps=cam.ViewportSize
-	local cx,cy=vps.X/2,vps.Y/2
-	return Vector3.new(2*cx-v.X,2*cy-v.Y,0.1)
+local ownBaseCache=nil
+local ownBaseCacheTime=0
+local function getOwnBasePos()
+	local now=os.clock()
+	if ownBaseCache and now-ownBaseCacheTime<2 then return ownBaseCache end
+	ownBaseCacheTime=now
+	ownBaseCache=nil
+	local pf=workspace:FindFirstChild("Plots")
+	if not pf then return nil end
+	for _,plot in ipairs(pf:GetChildren()) do
+		if plot:IsA("Model") and F.isOwnPlot(plot) then
+			local ok,pv=pcall(function() return plot:GetPivot().Position end)
+			if ok and pv then
+				ownBaseCache=F.resolveTargetPosition(pv)
+				return ownBaseCache
+			end
+		end
+	end
+	return nil
 end
+
+-- ★ カメラ前/後の点を安全に投影
+local function projectPoint(pos, cam)
+	local vp=cam:WorldToViewportPoint(pos)
+	local vps=cam.ViewportSize
+	local halfW,halfH=vps.X/2,vps.Y/2
+	if vp.X~=vp.X or vp.Y~=vp.Y then return nil end
+	if vp.Z>0 then
+		return Vector2.new(vp.X,vp.Y)
+	end
+	-- 背後: 方向ベースで画面端に投影
+	local rel=cam.CFrame:PointToObjectSpace(pos)
+	local rx,ry=rel.X,rel.Y
+	local mag=math.sqrt(rx*rx+ry*ry)
+	if mag<0.001 then
+		return Vector2.new(halfW,vps.Y)
+	end
+	local nx,ny=rx/mag,-ry/mag
+	local sx=math.abs(nx)>0.001 and halfW/math.abs(nx) or 1e9
+	local sy=math.abs(ny)>0.001 and halfH/math.abs(ny) or 1e9
+	local scale=math.min(sx,sy)
+	return Vector2.new(halfW+nx*scale,halfH+ny*scale)
+end
+
 local function updateBaseToLine()
 	if not S.baseToLineEnabled then
-		if baseLineFrame then baseLineFrame.Visible=false end
-		return
-	end
-	if not S.respawnTPPosition then
 		if baseLineFrame then baseLineFrame.Visible=false end
 		return
 	end
 	local c=pl.Character;if not c then return end
 	local hrp=c:FindFirstChild("HumanoidRootPart");if not hrp then return end
 	local cam=workspace.CurrentCamera;if not cam then return end
+	local to=S.respawnTPPosition
+	if not to then
+		to=getOwnBasePos()
+		if not to then
+			if baseLineFrame then baseLineFrame.Visible=false end
+			return
+		end
+	end
 	if not baseLineFrame then
 		baseLineFrame=Instance.new("Frame")
-		baseLineFrame.BackgroundColor3=Color3.fromRGB(200,100,255)
+		baseLineFrame.BackgroundColor3=COL_LINE
 		baseLineFrame.BackgroundTransparency=0;baseLineFrame.BorderSizePixel=0
 		baseLineFrame.AnchorPoint=Vector2.new(0.5,0.5)
 		baseLineFrame.ZIndex=5;baseLineFrame.Parent=M.espLineFolder
 	end
-	local from=hrp.Position+Vector3.new(0,1,0)
-	local to=S.respawnTPPosition
-	local fs=flipVp(cam:WorldToViewportPoint(from),cam)
-	local ts=flipVp(cam:WorldToViewportPoint(to),cam)
+	-- プレイヤー位置(不可視の場合は仮想位置)
+	local fromPos = (S.invisibleEnabled and S.invisibleVirtualPos) or (S.invisV2Enabled and S.invisV2GroundPos) or (hrp.Position+Vector3.new(0,1,0))
+	local from=fromPos+Vector3.new(0,1,0)
+	local fs=projectPoint(from,cam)
+	local ts=projectPoint(to,cam)
+	if not fs or not ts then
+		baseLineFrame.Visible=false;return
+	end
 	local dx=ts.X-fs.X;local dy=ts.Y-fs.Y
 	local len=math.sqrt(dx*dx+dy*dy)
+	if len<2 then
+		baseLineFrame.Visible=false;return
+	end
 	local ang=math.deg(math.atan2(dy,dx))
 	local midX=(fs.X+ts.X)*0.5
 	local midY=(fs.Y+ts.Y)*0.5
@@ -4038,14 +4101,16 @@ end
 R.RenderStepped:Connect(function()
 	local now=os.clock()
 	if S.playerEspEnabled then updatePlayerESP() else hideAllPlayerESP() end
+	-- ★ Brainrot: 0.15s間隔で再スキャン
 	if S.brainrotEspEnabled then
-		if now-lastBrainrotScan>1 then lastBrainrotScan=now;scanBrainrots() end
+		if now-lastBrainrotScan>0.15 then lastBrainrotScan=now;scanBrainrots() end
 		updateBrainrotESP()
 	else
 		for _,e in pairs(brainrotEspCache) do e.label.Visible=false end
 	end
+	-- ★ Base: 0.05s間隔で再スキャン
 	if S.baseEspEnabled then
-		if now-lastBaseScan>0.1 then lastBaseScan=now;scanBases() end
+		if now-lastBaseScan>0.05 then lastBaseScan=now;scanBases() end
 		updateBaseESP()
 	else
 		for _,e in pairs(baseEspCache) do e.label.Visible=false end
@@ -4054,7 +4119,6 @@ R.RenderStepped:Connect(function()
 	else if baseLineFrame then baseLineFrame.Visible=false end end
 end)
 
--- スライダー
 for _,cfg in ipairs({
 	{UI.tweenSlider,function(absX)
 		local ba=UI.tweenSlider.bar.AbsolutePosition
@@ -4206,7 +4270,7 @@ local HFS=M.HAS_FILESYSTEM
 local cpath=M.getConfigPath
 local LGMIN,LGMAX=M.LAG_STRENGTH_MIN,M.LAG_STRENGTH_MAX
 local TPMIN,TPMAX=M.TP_WALK_SPEED_MIN,M.TP_WALK_SPEED_MAX
-local BOFF,BON=M.BTN_OFF_COLOR,M.BTN_ON_COLOR
+local BOFF=M.BTN_OFF_COLOR
 local LMs={"Packet","Burst","Heavy"}
 local S={
 	lagEnabled=SAVED.lagSwitchEnabled or false,
@@ -4223,9 +4287,7 @@ function F.saveConfig()
 	SAVED.lagMethod=S.lagMethod;SAVED.semiTPWalkEnabled=S.semiTPWalkEnabled
 	SAVED.semiTPWalkSpeed=S.tpWalkSpeed
 	if HFS then
-		pcall(function()
-			writefile(cpath(),M.HttpService:JSONEncode(SAVED))
-		end)
+		pcall(function() writefile(cpath(),M.HttpService:JSONEncode(SAVED)) end)
 	else _G["MroxSABM_memoryConfig"]=SAVED end
 end
 function F.lsf(s) return math.clamp((s-LGMIN)/(LGMAX-LGMIN),0,1) end
@@ -4251,12 +4313,12 @@ function F.updateTPSpeedUI(v)
 	UI.tpWalkSpeedSlider.valLabel.Text=tostring(v)
 end
 function F.updateButtons()
-	if UI.lagSwitchBtn then M.updateToggle(UI.lagSwitchBtn,"Lag",S.lagEnabled) end
+	if UI.lagSwitchBtn and M.updateToggle then M.updateToggle(UI.lagSwitchBtn,"Lag",S.lagEnabled) end
 	if UI.lagMethodBtn then
 		local lbl=UI.lagMethodBtn:FindFirstChild("Label")
 		if lbl then lbl.Text="Method: "..S.lagMethod end
 	end
-	if UI.semiTPWalkBtn then M.updateToggle(UI.semiTPWalkBtn,"Semi TP",S.semiTPWalkEnabled) end
+	if UI.semiTPWalkBtn and M.updateToggle then M.updateToggle(UI.semiTPWalkBtn,"Semi TP",S.semiTPWalkEnabled) end
 end
 function F.resolveLagEvent()
 	local ev,ep=nil,nil
