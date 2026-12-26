@@ -4163,7 +4163,7 @@ bindClick(UI.openTpPanelBtn,function()
 end)
 bindClick(UI.noclipBtn,function() F.setNoclip(not S.noclipEnabled) end)
 bindClick(UI.infiniteJumpBtn,function() F.setInfiniteJump(not S.infiniteJumpEnabled) end)
-bindClick(UI.さ,function()
+bindClick(UI.invisibleBtn,function()
 	if S.invisibleEnabled or S.invisV2Enabled then
 		if S.invisibleEnabled then F.setInvisible(false) end
 		if S.invisV2Enabled then F.setInvisibleV2(false) end
