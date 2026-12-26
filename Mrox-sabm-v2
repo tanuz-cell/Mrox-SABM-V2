@@ -1,4 +1,4 @@
--- Mrox SABM v3.17 (TP Brainrot wall-cloner flow + Instant Steal fix + Base ESP fix + NoAnim instant)
+-- Mrox SABM v3.18 (Instant Steal respawn TP + TP Brainrot wall-graze + always Cloner + TP Panel Movement style)
 _G.MROX=_G.MROX or {}
 do
 local P=game:GetService("Players")
@@ -142,7 +142,7 @@ corner(tb,10)
 
 local tl=Instance.new("TextLabel")
 tl.Size=UDim2.new(1,-50,1,0);tl.Position=UDim2.new(0,12,0,0)
-tl.BackgroundTransparency=1;tl.Text=("Mrox SABM v3.17  [%s]"):format(DT)
+tl.BackgroundTransparency=1;tl.Text=("Mrox SABM v3.18  [%s]"):format(DT)
 tl.TextColor3=Color3.new(1,1,1);tl.TextXAlignment=Enum.TextXAlignment.Left
 tl.Font=Enum.Font.GothamBold;tl.TextSize=MOB and 11 or 13
 tl.Active=false;tl.ZIndex=4;tl.Parent=tb
@@ -492,44 +492,46 @@ local ebf=Instance.new("Folder");ebf.Name="BrainrotESP";ebf.Parent=eg
 local ebasef=Instance.new("Folder");ebasef.Name="BaseESP";ebasef.Parent=eg
 local elf=Instance.new("Folder");elf.Name="TargetLine";elf.Parent=eg
 
-local TPW=PC and 260 or (TAB and 200 or 170)
-local TPH=PC and 420 or (TAB and 360 or 320)
+-- ===== TP PANEL WINDOW (Movement Panel style) =====
+local TPW=PC and 240 or (TAB and 190 or 160)
+local TPH=PC and 380 or (TAB and 320 or 280)
 local TP_INNER=6
 local tpw=Instance.new("Frame")
 tpw.Name="TPPanel";tpw.Size=UDim2.new(0,TPW,0,TPH)
-tpw.Position=UDim2.new(0.5, UW/2 + 20, 0, 60)
-tpw.BackgroundColor3=PBG;tpw.BackgroundTransparency=0.25;tpw.BorderSizePixel=0
+tpw.Position=UDim2.new(1,-TPW-10,1,-TPH-10)
+tpw.BackgroundColor3=PBG2;tpw.BackgroundTransparency=0.25;tpw.BorderSizePixel=0
 tpw.Active=true;tpw.ClipsDescendants=true;tpw.Visible=false;tpw.ZIndex=20;tpw.Parent=sg
-corner(tpw,10);stroke(tpw,STC,1.5,0.55)
+corner(tpw,8);stroke(tpw,STC,1.2,0.45)
 
 local tptb=Instance.new("Frame")
-tptb.Name="TPTitleBar";tptb.Size=UDim2.new(1,0,0,26)
-tptb.BackgroundColor3=Color3.fromRGB(32,140,205);tptb.BackgroundTransparency=0.2
-tptb.BorderSizePixel=0;tptb.Active=true;tptb.ZIndex=21;tptb.Parent=tpw
-corner(tptb,10)
+tptb.Name="TPTitleBar";tptb.Size=UDim2.new(1,0,0,24)
+tptb.Position=UDim2.new(0,0,0,0)
+tptb.BackgroundTransparency=1
+tptb.Active=true;tptb.ZIndex=21;tptb.Parent=tpw
 
 local tptl=Instance.new("TextLabel")
-tptl.Size=UDim2.new(1,-36,1,0);tptl.Position=UDim2.new(0,10,0,0)
-tptl.BackgroundTransparency=1;tptl.Text="TP Panel";tptl.TextColor3=Color3.new(1,1,1)
-tptl.TextXAlignment=Enum.TextXAlignment.Left;tptl.Font=Enum.Font.GothamBold
-tptl.TextSize=FS;tptl.Active=false;tptl.ZIndex=22;tptl.Parent=tptb
+tptl.Size=UDim2.new(1,-28,1,0);tptl.Position=UDim2.new(0,0,0,0)
+tptl.BackgroundTransparency=1;tptl.Text="TP PANEL";tptl.TextColor3=ACC
+tptl.Font=Enum.Font.GothamBold;tptl.TextSize=FSS
+tptl.TextXAlignment=Enum.TextXAlignment.Center
+tptl.Active=false;tptl.ZIndex=22;tptl.Parent=tptb
 
 local tpclose=Instance.new("TextButton")
-tpclose.Size=UDim2.new(0,20,0,20);tpclose.Position=UDim2.new(1,-24,0,3)
+tpclose.Size=UDim2.new(0,18,0,18);tpclose.Position=UDim2.new(1,-22,0,3)
 tpclose.BackgroundColor3=Color3.fromRGB(190,60,60);tpclose.BackgroundTransparency=0.2
-tpclose.BorderSizePixel=0;tpclose.Text="X";tpclose.TextColor3=Color3.new(1,1,1)
-tpclose.Font=Enum.Font.GothamBold;tpclose.TextSize=11
+tpclose.BorderSizePixel=0;tpclose.Text="×";tpclose.TextColor3=Color3.new(1,1,1)
+tpclose.Font=Enum.Font.GothamBold;tpclose.TextSize=12
 tpclose.Active=true;tpclose.ZIndex=23;tpclose.Parent=tptb
-corner(tpclose,5)
+corner(tpclose,4)
 tpclose.MouseButton1Click:Connect(function() tpw.Visible=false end)
 
-local searchW=TPW-TP_INNER*2-36
+local searchW=TPW-TP_INNER*2-32
 local tpSearch=Instance.new("TextBox")
 tpSearch.Name="TPSearch"
-tpSearch.Size=UDim2.new(0,searchW,0,26);tpSearch.Position=UDim2.new(0,TP_INNER,0,32)
+tpSearch.Size=UDim2.new(0,searchW,0,24);tpSearch.Position=UDim2.new(0,TP_INNER,0,28)
 tpSearch.BackgroundColor3=Color3.fromRGB(22,33,47);tpSearch.BackgroundTransparency=0.2
 tpSearch.BorderSizePixel=0
-tpSearch.PlaceholderText="Search brainrot..."
+tpSearch.PlaceholderText="Search..."
 tpSearch.Text=""
 tpSearch.TextColor3=TM;tpSearch.PlaceholderColor3=Color3.fromRGB(120,140,160)
 tpSearch.Font=Enum.Font.Gotham;tpSearch.TextSize=FSS
@@ -537,45 +539,46 @@ tpSearch.TextXAlignment=Enum.TextXAlignment.Left
 tpSearch.ClearTextOnFocus=false
 tpSearch.ZIndex=22;tpSearch.Parent=tpw
 corner(tpSearch,5)
-local spad=Instance.new("UIPadding");spad.PaddingLeft=UDim.new(0,8);spad.Parent=tpSearch
+local spad=Instance.new("UIPadding");spad.PaddingLeft=UDim.new(0,6);spad.Parent=tpSearch
 
 local tpRefresh=Instance.new("TextButton")
 tpRefresh.Name="TPRefresh"
-tpRefresh.Size=UDim2.new(0,32,0,26);tpRefresh.Position=UDim2.new(0,TP_INNER+searchW+4,0,32)
+tpRefresh.Size=UDim2.new(0,28,0,24);tpRefresh.Position=UDim2.new(0,TP_INNER+searchW+4,0,28)
 tpRefresh.BackgroundColor3=BOFF;tpRefresh.BackgroundTransparency=0.15;tpRefresh.BorderSizePixel=0
-tpRefresh.Text="↻";tpRefresh.TextColor3=ACC;tpRefresh.Font=Enum.Font.GothamBold;tpRefresh.TextSize=14
+tpRefresh.Text="↻";tpRefresh.TextColor3=ACC;tpRefresh.Font=Enum.Font.GothamBold;tpRefresh.TextSize=13
 tpRefresh.AutoButtonColor=true;tpRefresh.Active=true;tpRefresh.ZIndex=22;tpRefresh.Parent=tpw
 corner(tpRefresh,5);stroke(tpRefresh,STC,1,0.7)
 
 local tpCount=Instance.new("TextLabel")
 tpCount.Name="TPCount"
-tpCount.Size=UDim2.new(1,-16,0,16);tpCount.Position=UDim2.new(0,8,0,62)
+tpCount.Size=UDim2.new(1,-16,0,14);tpCount.Position=UDim2.new(0,6,0,56)
 tpCount.BackgroundTransparency=1
-tpCount.Text="0 brainrots nearby";tpCount.TextColor3=TS
-tpCount.Font=Enum.Font.Gotham;tpCount.TextSize=FSS
+tpCount.Text="0 brainrots";tpCount.TextColor3=TS
+tpCount.Font=Enum.Font.Gotham;tpCount.TextSize=FSS-1
 tpCount.TextXAlignment=Enum.TextXAlignment.Left
 tpCount.Active=false;tpCount.ZIndex=22;tpCount.Parent=tpw
 
-local rfY=80
+local rfY=74
 local RFW=math.floor((TPW-TP_INNER*2-8)/3)
-local rfAll=mkbtn(tpw,"All",TP_INNER,rfY,RFW,22,BON,nil,true);rfAll.Name="rarityAllBtn";rfAll.ZIndex=22
-local rfGod=mkbtn(tpw,"God+",TP_INNER+RFW+4,rfY,RFW,22,BOFF,nil,true);rfGod.Name="rarityGodBtn";rfGod.ZIndex=22
-local rfSec=mkbtn(tpw,"Secret+",TP_INNER+(RFW+4)*2,rfY,RFW,22,BOFF,nil,true);rfSec.Name="raritySecretBtn";rfSec.ZIndex=22
+local rfAll=mkbtn(tpw,"All",TP_INNER,rfY,RFW,20,BON,nil,true);rfAll.Name="rarityAllBtn";rfAll.ZIndex=22
+local rfGod=mkbtn(tpw,"God+",TP_INNER+RFW+4,rfY,RFW,20,BOFF,nil,true);rfGod.Name="rarityGodBtn";rfGod.ZIndex=22
+local rfSec=mkbtn(tpw,"Secret+",TP_INNER+(RFW+4)*2,rfY,RFW,20,BOFF,nil,true);rfSec.Name="raritySecretBtn";rfSec.ZIndex=22
 
 local tlf=Instance.new("ScrollingFrame")
 tlf.Name="TPTargetList"
-tlf.Size=UDim2.new(1,-TP_INNER*2,1,-106-6);tlf.Position=UDim2.new(0,TP_INNER,0,106)
+tlf.Size=UDim2.new(1,-TP_INNER*2,1,-100-4);tlf.Position=UDim2.new(0,TP_INNER,0,100)
 tlf.BackgroundColor3=Color3.fromRGB(22,33,47);tlf.BackgroundTransparency=0.2
 tlf.BorderSizePixel=0
-tlf.ScrollBarThickness=5;tlf.ScrollBarImageColor3=BON
+tlf.ScrollBarThickness=4;tlf.ScrollBarImageColor3=BON
 tlf.CanvasSize=UDim2.new(0,0,0,0);tlf.AutomaticCanvasSize=Enum.AutomaticSize.Y
 tlf.Active=true;tlf.ZIndex=22;tlf.Parent=tpw
 corner(tlf,5)
 local ll=Instance.new("UIListLayout");ll.SortOrder=Enum.SortOrder.LayoutOrder
-ll.Padding=UDim.new(0,4);ll.Parent=tlf
-local lpad=Instance.new("UIPadding");lpad.PaddingLeft=UDim.new(0,4);lpad.PaddingRight=UDim.new(0,4)
-lpad.PaddingTop=UDim.new(0,4);lpad.PaddingBottom=UDim.new(0,4);lpad.Parent=tlf
+ll.Padding=UDim.new(0,3);ll.Parent=tlf
+local lpad=Instance.new("UIPadding");lpad.PaddingLeft=UDim.new(0,3);lpad.PaddingRight=UDim.new(0,3)
+lpad.PaddingTop=UDim.new(0,3);lpad.PaddingBottom=UDim.new(0,3);lpad.Parent=tlf
 
+-- ===== MOVEMENT PANEL =====
 local MBTW=MOB and 105 or (TAB and 115 or 130)
 local MBTH2=MOB and 24 or (TAB and 26 or 28)
 local MBP=MOB and 4 or 6;local MTI=MOB and 16 or 18
@@ -829,7 +832,7 @@ local CONST={
 	AUTO_TP_BACK_TIMEOUT=3.0,AVOID_LOOK_AHEAD=5,AVOID_MOVE_SPEED=50,
 	TP_BRAINROT_GRAB_DIST=10,
 	TP_BRAINROT_CLONE_WAIT=1.5,
-	TP_BRAINROT_STOP_BEFORE_WALL=4,
+	TP_BRAINROT_STOP_BEFORE_WALL=1.5,
 }
 
 local BypassBoost={enabled=false,savedWalkSpeed=nil,savedSemiTP=nil,savedTPSpeed=nil,tool=nil}
@@ -1528,7 +1531,7 @@ function F.setOptimizer(enabled)
 	F.updateOptimizerButton();F.persistConfig()
 end
 
--- ===== No Animation（即時適用＋保護ループ） =====
+-- ===== No Animation =====
 local function applyUnWalkToCharacter(c,token)
 	if not c or pl.Character~=c then return end
 	if token and token~=S.unwalkApplyToken then return end
@@ -1553,7 +1556,6 @@ local function applyUnWalkToCharacter(c,token)
 			end)
 		end
 	end
-	-- Motor6DのTransformリセット（画像の直立ポーズ）
 	pcall(function()
 		for _,j in ipairs(c:GetDescendants()) do
 			if j:IsA("Motor6D") then j.Transform=CFrame.identity end
@@ -1566,7 +1568,6 @@ function F.applyUnWalkNow()
 	S.unwalkApplyToken=S.unwalkApplyToken+1
 	local token=S.unwalkApplyToken
 	applyUnWalkToCharacter(c,token)
-	-- 保護ループ（アニメーション起動直後対策）
 	task.spawn(function()
 		for i=1,30 do
 			task.wait(0.05)
@@ -3463,7 +3464,6 @@ local function getSelectedTargetFast()
 	return nil
 end
 
--- ★ 真っ直ぐ向かうTween（壁の手前まで）
 function F.doDirectFly(c,r,tp,speed,onComplete)
 	local h=c:FindFirstChildOfClass("Humanoid")
 	if not h then return end
@@ -3516,7 +3516,6 @@ local function detectWallBetween(fromPos,toPos)
 	local dirU=dir.Unit
 	local p=F.makeRayParams()
 	local bestHit=nil;local bestDist=math.huge
-	-- 複数高さでレイキャスト
 	for _,h_off in ipairs({0,1.5,3}) do
 		local origin=fromPos+Vector3.new(0,h_off,0)
 		local hit=workspace:Raycast(origin,dirU*dist,p)
@@ -3529,7 +3528,6 @@ local function detectWallBetween(fromPos,toPos)
 	return bestHit,dirU
 end
 
--- ★ TP Brainrot：Tween→壁手前停止→Cloner→（失敗なら）Bypass TP
 function F.tpBrainrotOnce()
 	if S.tpBrainrotExecuting then return end
 	local target=F.getTpTarget()
@@ -3561,13 +3559,11 @@ function F.tpBrainrotOnce()
 			if totalDist<0.1 then return end
 			local dirU=dir.Unit
 
-			-- 壁検出
 			local wallHit,rayDir=detectWallBetween(startPos,targetPos)
 			local wallDetected=wallHit~=nil
 			local stopPos
-
 			if wallDetected then
-				local stopDist=math.max(3,wallHit.Distance-CONST.TP_BRAINROT_STOP_BEFORE_WALL)
+				local stopDist=math.max(0.8,wallHit.Distance-CONST.TP_BRAINROT_STOP_BEFORE_WALL)
 				stopPos=startPos+rayDir*stopDist
 			else
 				stopPos=targetPos
@@ -3580,13 +3576,11 @@ function F.tpBrainrotOnce()
 			while S.isTeleporting and os.clock()-wt<12 do R.Heartbeat:Wait() end
 			if S.isTeleporting then F.cancelActive();S.isTeleporting=false end
 
-			-- 位置再取得
 			c=pl.Character;r=c and c:FindFirstChild("HumanoidRootPart");h=c and c:FindFirstChildOfClass("Humanoid")
 			if not (c and r and h) then return end
 			local part=F.getPromptPart(target.prompt)
 			if not part then return end
 
-			-- 対象方向を向く
 			do
 				local faceDir=part.Position-r.Position
 				local faceH=Vector3.new(faceDir.X,0,faceDir.Z)
@@ -3596,53 +3590,39 @@ function F.tpBrainrotOnce()
 				end
 			end
 
-			local stolen=false
-
-			-- ★ 壁検出時：Cloner試行
-			if wallDetected then
-				local cloner=findQuantumCloner()
-				if cloner then
-					useQuantumCloner()
-					local wt2=os.clock()
-					local btn=nil
-					while os.clock()-wt2<CONST.TP_BRAINROT_CLONE_WAIT do
-						btn=findChangeCloneButton()
-						if btn then break end
-						task.wait(0.05)
-					end
-					if btn then
-						forceClickButton(btn)
-						task.wait(0.2)
-						-- 念のためpromptも発火
-						if target.prompt and target.prompt.Parent then
-							pcall(function() F.triggerPrompt(target.prompt) end)
-							task.wait(0.25)
-						end
-						local part2=F.getPromptPart(target.prompt)
-						if F.detectStolen(target.prompt,part2) then
-							stolen=true
-						else
-							-- Change With Clone成立時点で盗めている扱い
-							stolen=true
-						end
-					end
-					-- ★ clonerは手から放す（成功・失敗問わず）
-					releaseQuantumCloner()
+			-- 成功/失敗問わず Cloner生成 + Change With Clone
+			local cloner=findQuantumCloner()
+			if cloner then
+				useQuantumCloner()
+				local wt2=os.clock()
+				local btn=nil
+				while os.clock()-wt2<CONST.TP_BRAINROT_CLONE_WAIT do
+					btn=findChangeCloneButton()
+					if btn then break end
+					task.wait(0.05)
+				end
+				if btn then
+					forceClickButton(btn)
+					task.wait(0.35)
 				end
 			end
 
-			-- Cloner未使用/失敗時：直接Grab
-			if not stolen and target.prompt and target.prompt.Parent then
-				pcall(function() F.triggerPrompt(target.prompt) end)
-				task.wait(0.25)
-				local part2=F.getPromptPart(target.prompt)
-				if F.detectStolen(target.prompt,part2) then
+			-- 成功判定
+			local stolen=false
+			do
+				local p2=F.getPromptPart(target.prompt)
+				if F.detectStolen(target.prompt,p2) then
+					stolen=true
+				elseif p2 and (p2.Position-part.Position).Magnitude>3 then
 					stolen=true
 				end
 			end
 
-			-- まだstealできてない + 壁検出 → Bypass Forward TP方式で壁抜け
-			if not stolen and wallDetected and target.prompt and target.prompt.Parent then
+			-- Clonerを手から放す
+			releaseQuantumCloner()
+
+			-- 失敗時のみ Bypass Forward TP 方式で壁抜け
+			if not stolen and target.prompt and target.prompt.Parent then
 				local c2=pl.Character
 				local r2=c2 and c2:FindFirstChild("HumanoidRootPart")
 				if r2 then
@@ -3661,17 +3641,33 @@ function F.tpBrainrotOnce()
 						task.wait(0.15)
 						if r2 and r2.Parent then r2.Anchored=false end
 						pcall(function() F.triggerPrompt(target.prompt) end)
-						task.wait(0.25)
+						task.wait(0.3)
+						local cloner2=findQuantumCloner()
+						if cloner2 then
+							useQuantumCloner()
+							local wt3=os.clock()
+							local btn2=nil
+							while os.clock()-wt3<CONST.TP_BRAINROT_CLONE_WAIT do
+								btn2=findChangeCloneButton()
+								if btn2 then break end
+								task.wait(0.05)
+							end
+							if btn2 then
+								forceClickButton(btn2)
+								task.wait(0.35)
+							end
+							releaseQuantumCloner()
+						end
+						if target.prompt and target.prompt.Parent then
+							pcall(function() F.triggerPrompt(target.prompt) end)
+							task.wait(0.25)
+						end
 					end
 				end
 			end
-
-			-- clonerがまだ手にある場合は放す
-			releaseQuantumCloner()
 		end)
 		S.tpBrainrotExecuting=false
 		if not boostWasEnabled and BypassBoost.enabled then F.disableBypassBoost() end
-		-- 装備していたツールを戻す
 		if prevTool then
 			pcall(function()
 				local c=pl.Character
@@ -3865,26 +3861,58 @@ function F.doTweenTeleport(c,r,tp,speed,onComplete)
 	S.activeConn=cn
 end
 
--- ★ Instant Steal 修正版（最寄りの盗み対象を探して盗む）
+-- ★ Instant Steal（初回リスポーン位置へ steal設定に従ってTP）
 function F.instantSteal()
-	if S.isTeleporting or S.bypassInProgress then return end
 	local c=pl.Character;if not c then return end
 	local h=c:FindFirstChildOfClass("Humanoid")
 	local r=c:FindFirstChild("HumanoidRootPart")
 	if not h or h.Health<=0 or not r then return end
 	if S.isTeleporting and (os.clock()-S.lastTeleportTime)>CONST.TELEPORT_STUCK_TIMEOUT then F.cancelActive() end
+	local ttp=S.respawnTPPosition;if not ttp then return end
 	local now=os.clock()
 	if now-S.lastTeleportTime<CONST.COOLDOWN then return end
-	
-	-- 最寄りの盗み対象を探す
-	local pos=F.getEffectivePosition()
-	local pr,d,pp=F.findClosestPrompt(pos,CONST.AUTO_STEAL_MAX_RADIUS,{skipFusing=true,skipRecentPlayers=true})
-	if not pr then return end
-	
-	local srp=nil
-	if S.autoReturnEnabled and S.respawnTPPosition then srp=S.respawnTPPosition end
-	
-	F.bypassTeleportAndSteal(pr,pp,srp)
+	if S.isTeleporting or S.bypassInProgress then return end
+	F.maybeAutoInvisForSteal()
+	local prevTool,grapple=nil,nil
+	if S.bypassModeEnabled then
+		prevTool=saveEquippedTool()
+		local g=findGrappleTool()
+		if g then
+			if g.Parent~=c then pcall(function() g.Parent=c end) end
+			grapple=g
+		end
+	end
+	local op=F.getEffectivePosition()
+	local rp=F.resolveTargetPosition(ttp)
+	S.isTeleporting=true
+	local function finishBypassGrapple()
+		if S.bypassModeEnabled then restoreEquippedTool(prevTool,grapple) end
+	end
+	local function doAutoReturn()
+		if not S.autoReturnEnabled then S.isTeleporting=false;S.lastTeleportTime=os.clock();finishBypassGrapple();return end
+		task.spawn(function()
+			task.wait(CONST.AUTO_RETURN_DELAY)
+			if pl.Character~=c then S.isTeleporting=false;S.lastTeleportTime=os.clock();finishBypassGrapple();return end
+			local cr=c:FindFirstChild("HumanoidRootPart")
+			if not cr then S.isTeleporting=false;S.lastTeleportTime=os.clock();finishBypassGrapple();return end
+			S.isTeleporting=true
+			if S.currentMode=="Tween" then
+				F.doTweenTeleport(c,cr,op,S.currentSpeed,function()
+					S.isTeleporting=false;S.lastTeleportTime=os.clock();finishBypassGrapple()
+				end)
+			else
+				F.doInstantTeleport(c,cr,op);S.isTeleporting=false;S.lastTeleportTime=os.clock();finishBypassGrapple()
+			end
+		end)
+	end
+	if S.currentMode=="Tween" then
+		F.doTweenTeleport(c,r,rp,S.currentSpeed,function()
+			S.isTeleporting=false;S.lastTeleportTime=os.clock();doAutoReturn()
+		end)
+	else
+		F.doInstantTeleport(c,r,rp);S.isTeleporting=false;S.lastTeleportTime=os.clock()
+		doAutoReturn()
+	end
 end
 
 function F.forwardTeleport()
@@ -4130,31 +4158,12 @@ bindClick(UI.bypassBoostBtn,function() F.toggleBypassBoost() end)
 bindClick(UI.openTpPanelBtn,function()
 	if UI.tpPanel then
 		UI.tpPanel.Visible=not UI.tpPanel.Visible
-		if UI.tpPanel.Visible then
-			local cam=workspace.CurrentCamera
-			local vp=cam and cam.ViewportSize or Vector2.new(1920,1080)
-			local mf=UI.mainFrame
-			local mp=mf.AbsolutePosition
-			local ms=mf.AbsoluteSize
-			local tpW=UI.tpPanel.AbsoluteSize.X
-			local tpH=UI.tpPanel.AbsoluteSize.Y
-			if tpW<10 then tpW=260 end
-			if tpH<10 then tpH=420 end
-			local x=mp.X+ms.X+10
-			local y=mp.Y
-			if x+tpW>vp.X-10 then
-				x=math.max(10,vp.X-tpW-10)
-				y=mp.Y+ms.Y+10
-				if y+tpH>vp.Y-10 then y=math.max(10,vp.Y-tpH-10) end
-			end
-			UI.tpPanel.Position=UDim2.new(0,x,0,y)
-			pcall(F.refreshTargetList)
-		end
+		if UI.tpPanel.Visible then pcall(F.refreshTargetList) end
 	end
 end)
 bindClick(UI.noclipBtn,function() F.setNoclip(not S.noclipEnabled) end)
 bindClick(UI.infiniteJumpBtn,function() F.setInfiniteJump(not S.infiniteJumpEnabled) end)
-bindClick(UI.invisibleBtn,function()
+bindClick(UI.さ,function()
 	if S.invisibleEnabled or S.invisV2Enabled then
 		if S.invisibleEnabled then F.setInvisible(false) end
 		if S.invisV2Enabled then F.setInvisibleV2(false) end
@@ -4585,14 +4594,12 @@ local function isDescOfEspGui(inst)
 	local ok,r=pcall(function() return inst==M.espGui or inst:IsDescendantOf(M.espGui) end)
 	return ok and r
 end
--- ★ Base ESP: $ を含むテキストは全て稼ぎ額扱いで除外
 local function findLockLabel(plot)
 	local best=nil
 	for _,d in ipairs(plot:GetDescendants()) do
 		if d:IsA("TextLabel") and not isDescOfEspGui(d) then
 			local t=d.Text or ""
 			local lo=t:lower()
-			-- $ を含むものは稼ぎ額/金額表示 → 除外
 			local isEarnText=false
 			if t:find("%$") then
 				isEarnText=true
@@ -4785,7 +4792,6 @@ pcall(function()
 		S.invisV2GroundPos=nil;S.invisV2VelY=0
 		S.invisV2Suspend=false;S.invisV2SuspendCamOffset=nil
 		S.invisV2AutoDisabled=false;S.invisV2LastCheck=0
-		-- ★ No Animation 即時適用
 		if S.unwalkEnabled then F.applyUnWalkNow() end
 		if wi then
 			task.spawn(function()
